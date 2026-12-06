@@ -1,0 +1,39 @@
+name: design-harness
+
+on:
+  push:
+    paths:
+      - '.agents/skills/design-graph-harness/**'
+      - 'design-lab/**'
+      - '.github/workflows/harness.yml'
+  pull_request:
+    paths:
+      - '.agents/skills/design-graph-harness/**'
+      - 'design-lab/**'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 그래프 구조 검사
+        run: node .agents/skills/design-graph-harness/harness.js validate
+      - name: 꼼수·꼬임 자체 시험
+        run: node .agents/skills/design-graph-harness/harness.js selftest
+      - name: 규칙 변경 기록·승인 확인 (guard)
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          FROM="${BASE:-$BEFORE}"
+          if [ -z "$FROM" ] || [ "$FROM" = "0000000000000000000000000000000000000000" ]; then
+            FROM=$(git merge-base origin/main HEAD 2>/dev/null || git rev-list --max-parents=0 HEAD)
+          fi
+          CHANGED=$(git diff --name-only "$FROM" HEAD)
+          echo "바뀐 파일:"; echo "$CHANGED"
+          node .agents/skills/design-graph-harness/harness.js guard $CHANGED

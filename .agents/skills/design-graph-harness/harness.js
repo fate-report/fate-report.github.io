@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fate Report 디자인 그래프 하네스 v3 — 진행 기록과 관문.
+ * Fate Report 디자인 그래프 하네스 v4 — 설계도(BIBLE) 중심, 감독관 보고, 진행 기록과 관문.
  *
  *   node harness.js status                      지금 할 수 있는 칸, 통과한 칸, 낡은 칸, 예외 처리
  *   node harness.js start  <칸> [--run ID] [--force "이유"]
@@ -9,6 +9,8 @@
  *   node harness.js verdict <검사칸> <판정.json>
  *   node harness.js approve <사람칸> --quote "사용자가 한 말 그대로"
  *   node harness.js reject  <사람칸> --quote "사용자가 한 말 그대로" [--to <제작칸>]
+ *   node harness.js report                      감독관 보고서 (정해진 형식 한 장)
+ *   node harness.js guard <바뀐 파일...>         규칙 파일을 바꾸면 CHANGES.md 기록·승인 문구가 있는지 (CI용)
  *   node harness.js validate                    그래프 구조 검사
  *   node harness.js selftest                    꼼수·꼬임 상황 자체 시험
  *
@@ -269,6 +271,10 @@ class Harness {
     if (!quote || quote.trim().length < 2) refuse('사용자가 한 말을 --quote로 그대로 남겨야 합니다.');
     const unmet = this.unmetNeeds(n);
     if (unmet.length) refuse(`사람에게 보여줄 준비가 안 됐습니다: ${unmet.join(', ')} 먼저 통과`);
+    if (n.gate_packet) {
+      const r = runCheck('gate_packet_format', this, n, [n.gate_packet]);
+      if (!r.ok) refuse(`감독관의 결정 요청서가 먼저 필요합니다 (${n.gate_packet}): ${r.msg}`);
+    }
     if (decision === 'approve') {
       if (n.requires_fresh) {
         const stale = this.g.nodes.map((x) => [x.id, this.staleReason(x.id)]).filter(([, r]) => r);
@@ -463,6 +469,42 @@ const CHECKS = {
     }
     return bad.length ? { ok: false, msg: `transform·opacity 외 속성을 움직임 (끊김 위험): ${bad.slice(0, 3).join(' / ')}` } : { ok: true };
   },
+  // 설계도: 1~3단이 있고, 2단 장면 대본에 기능이 빠짐없이 있고, 3단은 2단을 근거로 단다.
+  bible_format(h, n, files) {
+    const f = files.find((x) => x.endsWith('BIBLE.md')) || h.g.bible_file;
+    if (!f || !fs.existsSync(path.join(h.root, f))) return { ok: false, msg: '설계도 파일 없음' };
+    const t = read(path.join(h.root, f));
+    const errs = [];
+    for (const s of ['## 1단', '## 2단', '## 3단']) if (!t.includes(s)) errs.push(`'${s}' 절이 없음`);
+    const sec2 = (t.split('## 2단')[1] || '').split('## 3단')[0];
+    const sec3 = t.split('## 3단')[1] || '';
+    for (const k of Object.keys(h.g.features || {})) if (!new RegExp(`^\\|\\s*${k}\\b`, 'm').test(sec2)) errs.push(`2단 장면 대본에 ${k} 행이 없음`);
+    const cites = (sec3.match(/근거:/g) || []).length;
+    if (cites < 3) errs.push(`3단 표현 언어의 근거 표시(근거:)가 ${cites}개 (3개 이상, 2단의 어느 장면을 위한 것인지)`);
+    return errs.length ? { ok: false, msg: errs.slice(0, 4).join('; ') } : { ok: true };
+  },
+  // 감독관의 결정 요청서: 사용자가 무엇을 왜 정하는지 한 장으로 정리돼 있어야 한다.
+  gate_packet_format(h, n, files) {
+    const packets = files.filter((x) => /gates\/[^/]+\.md$/.test(x));
+    if (!packets.length) return { ok: false, msg: '결정 요청서(design-lab/gates/*.md)가 없음' };
+    const errs = [];
+    for (const f of packets) {
+      if (!fs.existsSync(path.join(h.root, f))) { errs.push(`${f} 없음`); continue; }
+      const t = read(path.join(h.root, f));
+      const miss = ['## 결정할 것', '## 선택지', '## 추천', '## 영향'].filter((s) => !t.includes(s));
+      if (miss.length) errs.push(`${f}: ${miss.join(', ')} 빠짐`);
+    }
+    return errs.length ? { ok: false, msg: errs.join('; ') } : { ok: true };
+  },
+  mockup_chosen(h) {
+    const p = path.join(h.root, h.g.workdir, 'mockups', 'CHOSEN.md');
+    if (!fs.existsSync(p)) return { ok: false, msg: 'mockups/CHOSEN.md에 고른 시안이 적혀 있지 않음' };
+    const names = [...read(p).matchAll(/([\w.-]+\.png)/g)].map((m) => m[1]);
+    const ok = names.some((nm) => fs.existsSync(path.join(h.root, h.g.workdir, 'mockups', nm)));
+    return ok ? { ok: true } : { ok: false, msg: 'CHOSEN.md가 실제 있는 시안 파일을 가리키지 않음' };
+  },
+  people_recorded(h) { return peopleFile(h, 'preview.md'); },
+  people_final(h) { return peopleFile(h, 'people.md'); },
   copy_rules(h, n, files) {
     const f = files.find((x) => x.endsWith('lines.json'));
     if (!f) return { ok: false, msg: 'lines.json 없음' };
@@ -512,6 +554,56 @@ function linkedCss(h, files) {
       .filter((p) => fs.existsSync(path.join(h.root, p))).map((p) => read(path.join(h.root, p)));
   }).join('\n');
 }
+function peopleFile(h, name) {
+  const p = path.join(h.root, h.g.workdir, 'tests', name);
+  if (!fs.existsSync(p)) return { ok: false, msg: `${h.g.workdir}/tests/${name} 기록이 없음` };
+  const c = (read(p).match(/^\s*-\s*참가자\s*\d+/gm) || []).length;
+  return c >= 5 ? { ok: true } : { ok: false, msg: `참가자 기록이 ${c}명 (5명 이상, '- 참가자 N: ...' 형식)` };
+}
+
+// 규칙 파일(그래프·하네스·사용법, 확정된 설계도)을 바꾸면 CHANGES.md에 기록과 사용자 승인 문구가 있어야 한다.
+const GUARDED = ['graph.json', 'harness.js', 'SKILL.md'];
+function guardChanges(root, changed, { bibleLocked = false, bibleFile = 'design-lab/BIBLE.md', harnessRel } = {}) {
+  const rel = harnessRel || path.relative(root, HARNESS_DIR).split(path.sep).join('/');
+  const norm = changed.map((x) => x.replace(/\\/g, '/'));
+  const guarded = norm.filter((x) => GUARDED.some((g) => x === `${rel}/${g}`) || (bibleLocked && x === bibleFile));
+  if (!guarded.length) return { ok: true, msg: '규칙 파일 변경 없음' };
+  const changesRel = `${rel}/CHANGES.md`;
+  if (!norm.includes(changesRel)) return { ok: false, msg: `규칙 파일(${guarded.join(', ')})이 바뀌었는데 ${changesRel}에 기록이 없음` };
+  const t = read(path.join(root, changesRel));
+  const top = (t.split(/^## /m)[1] || '');
+  if (!/^승인:\s*".{2,}"/m.test(top)) return { ok: false, msg: 'CHANGES.md 맨 위 기록에 \'승인: "사용자가 한 말"\' 줄이 없음' };
+  return { ok: true, msg: `규칙 변경 ${guarded.length}건, 기록·승인 있음` };
+}
+
+// 감독관 보고서 — 항상 같은 형식. 사용자는 이것 한 장만 보면 된다.
+function report(h) {
+  const rows = h.status();
+  const passed = rows.filter((r) => h.passed(r.id)).length;
+  const out = [];
+  out.push(`# 감독관 보고 (${h.clock().slice(0, 10)})`, '');
+  out.push(`진행: ${passed}/${rows.length}칸 통과`);
+  const bible = h.g.bible_file && fs.existsSync(path.join(h.root, h.g.bible_file));
+  out.push(`설계도: ${bible ? h.g.bible_file : '아직 없음'}${h.byId.has('bible_pick') && h.passed('bible_pick') ? ' (사용자 확정)' : bible ? ' (확정 전)' : ''}`, '');
+  const now = rows.filter((r) => /working|briefed/.test(r.state));
+  const next = rows.filter((r) => /할 차례/.test(r.state) && r.kind !== 'human');
+  const humans = rows.filter((r) => r.kind === 'human' && /할 차례/.test(r.state));
+  const esc = rows.filter((r) => r.state === 'escalated');
+  out.push('## 지금 하는 일', ...(now.length ? now.map((r) => `- ${r.id} ${r.title}`) : ['- 없음']), '');
+  out.push('## 다음 할 일', ...(next.length ? next.map((r) => `- ${r.id} ${r.title}`) : ['- 없음']), '');
+  out.push('## 사용자 결정 기다림', ...(humans.length || esc.length ? [
+    ...humans.map((r) => { const n = h.node(r.id); return `- ${r.id} ${r.title}${n.gate_packet ? ` — 요청서: ${n.gate_packet}${fs.existsSync(path.join(h.root, n.gate_packet)) ? '' : ' (아직 없음)'}` : ''}`; }),
+    ...esc.map((r) => `- ${r.id}: ${r.attempts}번 고쳐도 검사 불합격 — 계속할지 사용자 판단 필요`),
+  ] : ['- 없음']), '');
+  const w = rows.flatMap((r) => r.waivers.map((x) => `- ${r.id}: ${x.what} — 이유: ${x.reason}`));
+  out.push('## 예외 처리 (넘긴 검사)', ...(w.length ? w : ['- 없음']), '');
+  const st = rows.filter((r) => r.stale);
+  out.push('## 낡은 칸 (통과 뒤 바뀜)', ...(st.length ? st.map((r) => `- ${r.id}: ${r.stale}`) : ['- 없음']), '');
+  const logp = path.join(h.stateDir, 'log.jsonl');
+  const logs = fs.existsSync(logp) ? read(logp).trim().split('\n').filter(Boolean).slice(-5).map((l) => JSON.parse(l)) : [];
+  out.push('## 최근 기록', ...(logs.length ? logs.map((l) => `- ${l.at.slice(0, 16).replace('T', ' ')} ${l.cmd} ${l.id}${l.quote ? ` "${l.quote}"` : ''}`) : ['- 없음']));
+  return out.join('\n');
+}
 function runCheck(name, h, n, files) {
   if (name.startsWith('cmd:')) {
     try { execSync(name.slice(4), { cwd: h.root, stdio: 'pipe', timeout: 15 * 60 * 1000 }); return { ok: true }; }
@@ -535,7 +627,11 @@ function validateGraph(g) {
   for (const n of g.nodes) {
     for (const d of n.needs) if (!byId.has(d)) errors.push(`${n.id}: 없는 선행 칸 ${d}`);
     if (n.kind === 'make' && !(n.gives || []).length) errors.push(`${n.id}: 제작칸은 결과물(gives)이 있어야 함`);
-    if (n.kind === 'make' && !n.evidence) errors.push(`${n.id}: 제작칸은 증거(evidence)가 있어야 함`);
+    if (n.kind === 'make' && !n.evidence && !n.doc_only) errors.push(`${n.id}: 제작칸은 증거(evidence)가 있어야 함`);
+    if (g.features && n.kind === 'make') {
+      if (!(n.serves || []).length) errors.push(`${n.id}: 설계도의 어느 기능(F번호)을 위한 칸인지 serves가 없음`);
+      for (const f of n.serves || []) if (!g.features[f]) errors.push(`${n.id}: 없는 기능 ${f}`);
+    }
     if (n.kind === 'make' && g.roles && (!n.role || !g.roles[n.role])) errors.push(`${n.id}: 역할 카드가 없는 역할 '${n.role}'`);
     if (n.kind === 'make' && g.roles && n.role && g.roles[n.role] && !((g.roles[n.role].must || []).length >= 2)) errors.push(`${n.id}: 역할 '${n.role}'의 전문가 기준(must)이 2개 미만`);
     if (n.kind === 'critic') {
@@ -549,6 +645,11 @@ function validateGraph(g) {
     }
     if (n.kind === 'critic' && !n.retry_to) errors.push(`${n.id}: 검사칸은 불합격 시 돌아갈 칸(retry_to)이 있어야 함`);
     for (const c of [...(n.checks || []), ...(n.checks_after || [])]) if (!c.startsWith('cmd:') && !CHECKS[c]) errors.push(`${n.id}: 모르는 검사 ${c}`);
+  }
+  // 설계도의 기능이 하나도 빠짐없이 제작칸에 연결됐는지 (F3·F4·F7이 빠졌던 구멍을 막는다)
+  if (g.features) {
+    const served = new Set(g.nodes.filter((n) => n.kind === 'make' && n.id !== 'bible').flatMap((n) => n.serves || []));
+    for (const f of Object.keys(g.features)) if (!served.has(f)) errors.push(`기능 ${f}(${g.features[f]})를 만드는 칸이 없음`);
   }
   // 순환 검사
   const color = new Map();
@@ -767,6 +868,58 @@ function selftest() {
     if (pngFirstPixelAlpha(png(255)).alpha !== 255) throw new Error('불투명을 못 읽음');
   });
 
+  t('설계도 기능 연결: 어느 칸도 만들지 않는 기능이 있으면 구조 검사에서 걸린다', () => {
+    const g = { features: { F1: '첫 화면', F2: '입력' }, nodes: [
+      { id: 'm', kind: 'make', needs: [], gives: ['x'], evidence: 'e', serves: ['F1'] },
+      { id: 'c', kind: 'critic', needs: ['m'], inputs: ['x'], criteria: { a: 1, b: 2, c: 3 }, retry_to: 'm' }] };
+    if (!validateGraph(g).some((e) => e.includes('F2'))) throw new Error('빠진 기능 F2를 못 잡음');
+    g.nodes[0].serves = []; if (!validateGraph(g).some((e) => e.includes('serves가 없음'))) throw new Error('serves 없는 칸을 못 잡음');
+  });
+  t('설계도 형식: 절·기능 행·근거가 빠지면 잡고, 문서 칸은 증거 화면 없이 완료된다', () => {
+    const { root, gp, write } = mk();
+    const gg = JSON.parse(read(gp)); gg.features = { F1: '첫', F2: '입력' }; gg.bible_file = 'lab/BIBLE.md';
+    gg.nodes.unshift({ id: 'bible', title: '설계도', kind: 'make', doc_only: true, needs: [], gives: ['lab/BIBLE.md', 'lab/gates/bp.md'], checks: ['bible_format', 'gate_packet_format'] });
+    gg.nodes.find((n) => n.id === 'a').needs = ['bible']; fs.writeFileSync(gp, JSON.stringify(gg));
+    fs.mkdirSync(path.join(root, 'lab/gates'), { recursive: true });
+    const h = new Harness({ root, graphPath: gp }); h.start('bible', { run: 'b1' });
+    write('lab/BIBLE.md', '## 1단\n약속\n## 2단\n| F1 | 첫 |\n## 3단\n- 색 (근거: F1)\n');
+    write('lab/gates/bp.md', '## 결정할 것\n## 선택지\n## 추천\n## 영향\n');
+    expectRefuse(() => h.done('bible'), /F2 행이 없음/);
+    write('lab/BIBLE.md', '## 1단\n약속\n## 2단\n| F1 | 첫 |\n| F2 | 입력 |\n## 3단\n- 색 (근거: F1)\n- 글꼴 (근거: F2)\n- 움직임 (근거: F1)\n');
+    write('lab/gates/bp.md', '## 결정할 것\n## 선택지\n');
+    expectRefuse(() => h.done('bible'), /추천/);
+    write('lab/gates/bp.md', '## 결정할 것\n## 선택지\n## 추천\n## 영향\n');
+    h.done('bible'); if (h.st('bible').status !== 'done') throw new Error('완료 안 됨');
+  });
+  t('결정 요청서가 없으면 사람 관문을 열 수 없다', () => {
+    const { root, gp, H, makeA, goodVerdict, write } = mk();
+    const gg = JSON.parse(read(gp)); gg.nodes.find((n) => n.id === 'h').gate_packet = 'lab/gates/h.md'; fs.writeFileSync(gp, JSON.stringify(gg));
+    const h = H(); makeA(h); h.brief('ac'); h.verdict('ac', goodVerdict(h, 'ac'));
+    expectRefuse(() => h.human('h', 'approve', { quote: '좋아' }), /결정 요청서/);
+    fs.mkdirSync(path.join(root, 'lab/gates'), { recursive: true });
+    write('lab/gates/h.md', '## 결정할 것\n## 선택지\n## 추천\n## 영향\n');
+    h.human('h', 'approve', { quote: '좋아' });
+  });
+  t('규칙 파일을 바꾸면 CHANGES.md 기록과 승인 문구가 있어야 한다', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-'));
+    fs.mkdirSync(path.join(root, 'hx'), { recursive: true });
+    const g = (changed, opt = {}) => guardChanges(root, changed, { harnessRel: 'hx', ...opt });
+    const ch = (t) => fs.writeFileSync(path.join(root, 'hx', 'CHANGES.md'), t);
+    if (!g(['README.md']).ok) throw new Error('관계없는 파일을 막음');
+    if (g(['hx/graph.json']).ok) throw new Error('기록 없는 그래프 변경을 못 잡음');
+    ch('# 기록\n\n## v9\n바꿈\n');
+    if (g(['hx/graph.json', 'hx/CHANGES.md']).ok) throw new Error('승인 문구 없는 기록을 통과시킴');
+    ch('# 기록\n\n## v9\n승인: "엉 고쳐"\n바꿈\n');
+    if (!g(['hx/harness.js', 'hx/CHANGES.md']).ok) throw new Error('정상 기록을 막음');
+    if (g(['design-lab/BIBLE.md'], { bibleLocked: true }).ok) throw new Error('확정된 설계도 변경을 못 잡음');
+    if (!g(['design-lab/BIBLE.md'], { bibleLocked: false }).ok) throw new Error('확정 전 설계도 수정을 막음');
+  });
+  t('감독관 보고서는 항상 같은 절을 가진다', () => {
+    const { H, makeA } = mk(); const h = H(); makeA(h);
+    const r = report(h);
+    for (const s of ['진행:', '## 지금 하는 일', '## 다음 할 일', '## 사용자 결정 기다림', '## 예외 처리', '## 낡은 칸', '## 최근 기록']) if (!r.includes(s)) throw new Error(`${s} 없음`);
+  });
+
   for (const [r, n] of results) console.log(`${r} ${n}`);
   const fail = results.filter(([r]) => r === 'FAIL').length;
   console.log(`\n${results.length - fail}/${results.length} 통과`);
@@ -800,12 +953,18 @@ function main() {
   try {
     if (cmd === 'validate') { const e = validateGraph(loadGraph(path.join(HARNESS_DIR, 'graph.json'))); console.log(e.length ? e.join('\n') : '그래프 구조 이상 없음'); process.exit(e.length ? 1 : 0); }
     if (cmd === 'selftest') process.exit(selftest() ? 0 : 1);
+    if (cmd === 'guard') {
+      const h0 = new Harness();
+      const r = guardChanges(h0.root, a._, { bibleLocked: h0.byId.has('bible_pick') && h0.passed('bible_pick'), bibleFile: h0.g.bible_file });
+      console.log((r.ok ? '통과: ' : '막힘: ') + r.msg); process.exit(r.ok ? 0 : 1);
+    }
     const h = new Harness();
     if (cmd === 'status' || !cmd) return printStatus(h);
+    if (cmd === 'report') return console.log(report(h));
     if (cmd === 'start') {
       h.start(a._[0], { run: a.run, force: a.force });
       const n = h.node(a._[0]); const card = h.roleCard(a._[0]);
-      console.log(`${a._[0]} 시작 (run ${h.st(a._[0]).run})\n\n할 일: ${n.job}\n결과물: ${n.gives.join(', ')}\n증거: ${n.evidence}\n자동 검사: ${(n.checks || []).join(', ')}`);
+      console.log(`${a._[0]} 시작 (run ${h.st(a._[0]).run})\n\n할 일: ${n.job}\n결과물: ${n.gives.join(', ')}\n증거: ${n.evidence || '(문서 칸 — 증거 화면 없음)'}\n${n.serves ? '설계도 기능: ' + n.serves.map((f) => f + ' ' + (h.g.features?.[f] || '')).join(', ') + '\n' : ''}자동 검사: ${(n.checks || []).join(', ')}`);
       if (card) console.log(`\n역할 카드 — ${card.name}\n${card.must.map((m) => '  지킬 것: ' + m).join('\n')}\n${card.avoid.map((m) => '  피할 것: ' + m).join('\n')}`);
       return;
     }
@@ -820,4 +979,4 @@ function main() {
   }
 }
 if (require.main === module) main();
-module.exports = { Harness, validateGraph, CHECKS, runCheck, pngFirstPixelAlpha };
+module.exports = { Harness, validateGraph, CHECKS, runCheck, pngFirstPixelAlpha, guardChanges, report };
