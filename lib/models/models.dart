@@ -26,7 +26,7 @@ class UserProfile {
 
   UserProfile({
     this.userName = '',
-    this.gender = 'female',
+    this.gender = '', // 미선택. 대운 방향이 달라지므로 사용자가 반드시 고른다.
     this.birthDate,
     this.calendarType = 'solar',
     this.birthTime,
@@ -106,7 +106,7 @@ class PartnerProfile {
 
   PartnerProfile({
     this.partnerName = '',
-    this.partnerGender = 'male',
+    this.partnerGender = '', // 미선택. 사용자가 반드시 고른다.
     this.partnerBirthDate,
     this.partnerCalendarType = 'solar',
     this.partnerBirthTime,

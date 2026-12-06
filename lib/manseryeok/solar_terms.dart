@@ -1,8 +1,10 @@
 /// 절기(節氣) 정밀 계산 — 연주(입춘 기준)와 월주(12절기 절입 시각 기준) 및 대운수(K04/K05/K08) 산출.
-/// 한국 표준시(KST, UTC+9) 기준 천문 태양 황경 근사식(1900~2100년 오차 수 분 이내)을 사용하여
-/// 연도별 절입일 변동(예: 2025년 입춘 2월 3일 23:10, 2024~2026년 경칩 3월 5일 등)과
-/// 절입 당일 시각(시·분) 경계를 정확하게 판정한다.
+/// 1900~2100년은 천문 계산으로 미리 만든 절입 시각 표(`solar_term_table.dart`)를 쓴다.
+/// 이 표는 한국천문연구원 2024~2027년 24절기 표와 96개 모두 1분 이내로 일치한다.
+/// 표 범위 밖의 연도만 예전 근사식을 쓰며, 이 경우 수 시간까지 오차가 날 수 있다.
 library;
+
+import 'solar_term_table.dart';
 
 class SolarTerms {
   /// 12절기 이름 (인덱스 0=입춘 ~ 11=소한)
@@ -24,21 +26,21 @@ class SolarTerms {
   /// 각 절기가 속하는 양력 월 (인덱스 0~11)
   static const List<int> termMonths = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1];
 
-  /// 2000년(윤년) 기준 각 절기의 KST 절입 일(day + 소수점 시각) 기준값 (천문연구원 KST 역서 기준 보정)
-  /// index 0(입춘 2월)~11(소한 1월):
+  /// 표 범위(1900~2100년) 밖에서만 쓰는 근사식의 2000년 기준값.
+  /// index 0(입춘 2월)~11(소한 1월). 정밀도가 낮아 수 시간 오차가 날 수 있다.
   static const List<double> _baseDay2000Kst = [
-    4.910, // 입춘 (2월): 2025-02-03 23:10 / 2026-02-04 04:59 KST 정밀 일치
-    5.660, // 경칩 (3월): 2025-03-05 17:09 / 2026-03-05 22:58 KST 정밀 일치
+    4.910, // 입춘 (2월)
+    5.660, // 경칩 (3월)
     4.948, // 청명 (4월)
     5.520, // 입하 (5월)
     5.710, // 망종 (6월)
     7.020, // 소서 (7월)
-    7.605, // 입추 (8월): 2026-08-07 21:39 KST 정밀 일치
+    7.605, // 입추 (8월)
     7.825, // 백로 (9월)
     8.260, // 한로 (10월)
     7.520, // 입동 (11월)
     7.185, // 대설 (12월)
-    6.375, // 소한 (1월): 2026-01-05 16:08 KST 정밀 일치
+    6.375, // 소한 (1월)
   ];
 
   /// 월지(月支) 순서: 입춘부터 인묘진사오미신유술해자축
@@ -48,6 +50,18 @@ class SolarTerms {
 
   /// 특정 양력 연도(year)와 절기 인덱스(0=입춘 ~ 11=소한)의 정밀 KST 절입 시각 반환.
   static DateTime entryTimeKst(int year, int termIndex) {
+    if (year >= solarTermFirstYear && year <= solarTermLastYear) {
+      final minutes =
+          solarTermKstMinutes[(year - solarTermFirstYear) * 12 + termIndex];
+      final t = DateTime.utc(1970).add(Duration(minutes: minutes));
+      // 기존 계산과 같이 시간대 정보 없는 KST 벽시계 시각으로 돌려준다.
+      return DateTime(t.year, t.month, t.day, t.hour, t.minute);
+    }
+    return _approxEntryTimeKst(year, termIndex);
+  }
+
+  /// 표 범위 밖 연도용 근사식 (예전 방식).
+  static DateTime _approxEntryTimeKst(int year, int termIndex) {
     final m = termMonths[termIndex];
     final dy = year - 2000;
     // 회귀년(365.24219878일) 누적 이동량

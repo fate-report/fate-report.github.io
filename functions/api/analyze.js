@@ -46,12 +46,47 @@ function buildKstTimeAnchor() {
   ].join('\n');
 }
 
+// ── 호출 보호 ─────────────────────────────────────────────
+// 우리 사이트에서 온 요청만 받는다. 환경변수 ALLOWED_ORIGINS(쉼표 구분)로 추가할 수 있다.
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://fate-report.pages.dev',
+  'https://fate-report.github.io',
+];
+// Cloudflare 미리보기 주소(예: https://abc123.fate-report.pages.dev)도 허용한다.
+const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.fate-report\.pages\.dev$/;
+// 앱이 보내는 시스템 지시문에는 항상 이 표식이 있다 (PromptBuilder.systemInstruction).
+const SYSTEM_MARKER = 'Temporal Hard Lock';
+// 실제 앱 요청 크기에 여유를 둔 상한 (시스템 지시문 실측 약 1만6천 자).
+const MAX_SYSTEM_CHARS = 30000;
+const MAX_PROMPT_CHARS = 60000;
+
+function allowedOrigins(env) {
+  const extra = (env && env.ALLOWED_ORIGINS ? env.ALLOWED_ORIGINS : '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return [...DEFAULT_ALLOWED_ORIGINS, ...extra];
+}
+
+function isAllowedOrigin(origin, env) {
+  if (!origin) return false;
+  return allowedOrigins(env).includes(origin) || PREVIEW_ORIGIN.test(origin);
+}
+
+// 같은 주소에서 부른 요청과 허용 목록의 요청에만 CORS 허용 헤더를 돌려준다.
 const CORS = {
-  'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Expose-Headers': 'X-Fate-Model, X-Fate-Proxy-Version',
+  Vary: 'Origin',
 };
+
+function corsFor(request, env) {
+  const origin = request.headers.get('Origin');
+  const headers = { ...CORS };
+  if (isAllowedOrigin(origin, env)) headers['Access-Control-Allow-Origin'] = origin;
+  return headers;
+}
 
 function json(obj, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
@@ -195,8 +230,9 @@ async function callOpenRouterFallback({ apiKey, model, finalSystem, finalPrompt 
   return { ok: true, status: 200, model: `openrouter:${model}`, parsed };
 }
 
-export async function onRequestOptions() {
-  return new Response(null, { status: 204, headers: CORS });
+export async function onRequestOptions(context) {
+  const { request, env } = context;
+  return new Response(null, { status: 204, headers: corsFor(request, env) });
 }
 
 export async function onRequestGet(context) {
@@ -215,23 +251,37 @@ export async function onRequestGet(context) {
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  const cors = corsFor(request, env);
+  const reply = (obj, status = 200, extra = {}) => json(obj, status, { ...cors, ...extra });
+
+  // 우리 사이트(허용 목록)에서 온 요청만 AI를 호출한다.
+  if (!isAllowedOrigin(request.headers.get('Origin'), env)) {
+    return reply({ error: 'forbidden', message: '허용되지 않은 출처의 요청' }, 403);
+  }
 
   const geminiKey = env.GEMINI_API_KEY;
   const openRouterKey = env.OPENROUTER_API_KEY;
   if (!geminiKey && !openRouterKey) {
-    return json({ error: 'server_misconfigured', message: 'API 키(GEMINI_API_KEY) 없음' }, 500);
+    return reply({ error: 'server_misconfigured', message: 'API 키(GEMINI_API_KEY) 없음' }, 500);
   }
 
   let body;
   try {
     body = await request.json();
   } catch (_) {
-    return json({ error: 'bad_request', message: '잘못된 요청' }, 400);
+    return reply({ error: 'bad_request', message: '잘못된 요청' }, 400);
   }
   const system = (body.system || '').toString();
   const prompt = (body.prompt || '').toString();
   if (!prompt) {
-    return json({ error: 'bad_request', message: 'prompt 없음' }, 400);
+    return reply({ error: 'bad_request', message: 'prompt 없음' }, 400);
+  }
+  if (system.length > MAX_SYSTEM_CHARS || prompt.length > MAX_PROMPT_CHARS) {
+    return reply({ error: 'too_large', message: '요청이 너무 큼' }, 413);
+  }
+  // 앱의 시스템 지시문이 아닌 임의 지시문으로 AI를 쓰는 것을 막는다.
+  if (!system.includes(SYSTEM_MARKER)) {
+    return reply({ error: 'bad_request', message: '지원하지 않는 요청 형식' }, 400);
   }
 
   const timeAnchor = buildKstTimeAnchor();
@@ -259,7 +309,7 @@ export async function onRequestPost(context) {
         finalPrompt,
       });
       if (result.ok) {
-        return json(result.parsed, 200, { 'X-Fate-Model': result.model });
+        return reply(result.parsed, 200, { 'X-Fate-Model': result.model });
       }
       if (result.status === 429) sawRateLimit = true;
       if (result.status === 402 || result.status === 403) sawCreditError = true;
@@ -276,19 +326,19 @@ export async function onRequestPost(context) {
       finalPrompt,
     });
     if (fallback.ok) {
-      return json(fallback.parsed, 200, { 'X-Fate-Model': fallback.model });
+      return reply(fallback.parsed, 200, { 'X-Fate-Model': fallback.model });
     }
     if (fallback.status === 429) sawRateLimit = true;
     lastError = fallback;
   }
 
   if (sawRateLimit) {
-    return json({ error: 'rate_limit', message: '요청 과다 (모든 무료 모델 한도 도달)' }, 429);
+    return reply({ error: 'rate_limit', message: '요청 과다 (모든 무료 모델 한도 도달)' }, 429);
   }
   if (sawCreditError) {
-    return json({ error: 'credit', message: '크레딧/권한 문제' }, 402);
+    return reply({ error: 'credit', message: '크레딧/권한 문제' }, 402);
   }
-  return json(
+  return reply(
     {
       error: 'upstream',
       message: lastError?.reason || 'AI 응답 실패',
