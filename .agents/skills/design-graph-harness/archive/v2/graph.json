@@ -1,0 +1,108 @@
+{
+  "name": "fate-report-design-graph",
+  "version": 2,
+  "start": "brief_check",
+  "end": "ship",
+  "viewport": { "primary": [375, 812], "also": [360, 430] },
+  "limits": {
+    "concept_rounds": 3,
+    "build_iterations": 5,
+    "screens": 6,
+    "walkthrough_rounds": 2
+  },
+  "criteria": {
+    "desire": { "weight": 30, "label": "해보고 싶은가" },
+    "premium": { "weight": 20, "label": "고급스러운가" },
+    "comfort": { "weight": 15, "label": "편안하고 믿음이 가는가" },
+    "originality": { "weight": 15, "label": "기억에 남고 우리만의 것인가" },
+    "clarity": { "weight": 10, "label": "쉽고 헤매지 않는가" },
+    "craft": { "weight": 10, "label": "마감이 정교한가" }
+  },
+  "concept_gate": {
+    "min_total": 80,
+    "min_desire": 8,
+    "min_each": 7,
+    "disagreement_flag": 4
+  },
+  "vetoes": ["SCARY", "UNREADABLE", "FEAR_OR_FATE_CLAIM", "PRIVACY", "COPIED", "CHEAP_OR_AI_CLICHE", "TOUCH_TARGET", "ENGINE_CHANGED"],
+  "nodes": [
+    { "id": "brief_check", "stage": 0, "kind": "check", "role": "orchestrator" },
+    { "id": "journey_map", "stage": 0, "kind": "agent", "role": "service_designer", "model": "opus" },
+
+    { "id": "direction_safe", "stage": 1, "kind": "agent", "role": "designer_popular", "group": "directions", "model": "opus" },
+    { "id": "direction_premium", "stage": 1, "kind": "agent", "role": "designer_boutique", "group": "directions", "model": "opus" },
+    { "id": "direction_bold", "stage": 1, "kind": "agent", "role": "designer_signature", "group": "directions", "model": "opus" },
+    { "id": "render_concepts", "stage": 1, "kind": "tool", "role": "orchestrator" },
+    { "id": "blind_pack", "stage": 1, "kind": "script", "role": "orchestrator" },
+
+    { "id": "judge_first_timer", "stage": 2, "kind": "agent", "role": "user_first_timer", "group": "judges", "model": "sonnet" },
+    { "id": "judge_worried", "stage": 2, "kind": "agent", "role": "user_worried", "group": "judges", "model": "sonnet" },
+    { "id": "judge_skeptic", "stage": 2, "kind": "agent", "role": "user_skeptic", "group": "judges", "model": "sonnet" },
+    { "id": "judge_visual", "stage": 2, "kind": "agent", "role": "expert_visual", "group": "judges", "model": "opus" },
+    { "id": "judge_ux", "stage": 2, "kind": "agent", "role": "expert_mobile_ux", "group": "judges", "model": "opus" },
+    { "id": "judge_brand", "stage": 2, "kind": "agent", "role": "expert_brand", "group": "judges", "model": "opus" },
+    { "id": "red_team", "stage": 2, "kind": "agent", "role": "red_team", "group": "judges", "model": "opus", "veto_only": true },
+    { "id": "lock_scores", "stage": 2, "kind": "script", "role": "orchestrator" },
+
+    { "id": "critique_after_lock", "stage": 3, "kind": "agent", "role": "critique_panel", "model": "opus" },
+    { "id": "director_merge", "stage": 3, "kind": "agent", "role": "creative_director", "model": "opus" },
+    { "id": "human_concept", "stage": 3, "kind": "human", "role": "owner" },
+
+    { "id": "sprint_contract", "stage": 4, "kind": "agent", "role": "contract_pair", "model": "opus" },
+    { "id": "build_screen", "stage": 4, "kind": "agent", "role": "flutter_builder", "model": "opus" },
+    { "id": "evaluate_live", "stage": 4, "kind": "agent", "role": "live_evaluator", "model": "sonnet" },
+    { "id": "engine_guard", "stage": 4, "kind": "script", "role": "orchestrator" },
+
+    { "id": "full_walkthrough", "stage": 5, "kind": "agent", "role": "live_evaluator", "model": "opus" },
+    { "id": "human_test", "stage": 5, "kind": "human", "role": "real_users" },
+    { "id": "human_release", "stage": 5, "kind": "human", "role": "owner" },
+    { "id": "ship", "stage": 6, "kind": "tool", "role": "orchestrator" }
+  ],
+  "edges": [
+    { "from": "brief_check", "to": "journey_map" },
+    { "from": "journey_map", "to": "direction_safe" },
+    { "from": "journey_map", "to": "direction_premium" },
+    { "from": "journey_map", "to": "direction_bold" },
+    { "from": "direction_safe", "to": "render_concepts" },
+    { "from": "direction_premium", "to": "render_concepts" },
+    { "from": "direction_bold", "to": "render_concepts" },
+    { "from": "render_concepts", "to": "blind_pack" },
+
+    { "from": "blind_pack", "to": "judge_first_timer" },
+    { "from": "blind_pack", "to": "judge_worried" },
+    { "from": "blind_pack", "to": "judge_skeptic" },
+    { "from": "blind_pack", "to": "judge_visual" },
+    { "from": "blind_pack", "to": "judge_ux" },
+    { "from": "blind_pack", "to": "judge_brand" },
+    { "from": "blind_pack", "to": "red_team" },
+    { "from": "judge_first_timer", "to": "lock_scores" },
+    { "from": "judge_worried", "to": "lock_scores" },
+    { "from": "judge_skeptic", "to": "lock_scores" },
+    { "from": "judge_visual", "to": "lock_scores" },
+    { "from": "judge_ux", "to": "lock_scores" },
+    { "from": "judge_brand", "to": "lock_scores" },
+    { "from": "red_team", "to": "lock_scores" },
+
+    { "from": "lock_scores", "to": "critique_after_lock" },
+    { "from": "critique_after_lock", "to": "director_merge" },
+    { "from": "director_merge", "to": "human_concept", "when": "gate_passed" },
+    { "from": "director_merge", "to": "direction_safe", "when": "gate_failed", "loop": "concept_rounds" },
+    { "from": "director_merge", "to": "direction_premium", "when": "gate_failed", "loop": "concept_rounds" },
+    { "from": "director_merge", "to": "direction_bold", "when": "gate_failed", "loop": "concept_rounds" },
+    { "from": "human_concept", "to": "sprint_contract", "when": "approved" },
+    { "from": "human_concept", "to": "journey_map", "when": "rejected", "loop": "concept_rounds" },
+
+    { "from": "sprint_contract", "to": "build_screen" },
+    { "from": "build_screen", "to": "evaluate_live" },
+    { "from": "evaluate_live", "to": "build_screen", "when": "failed", "loop": "build_iterations" },
+    { "from": "evaluate_live", "to": "engine_guard", "when": "passed" },
+    { "from": "engine_guard", "to": "build_screen", "when": "failed", "loop": "build_iterations" },
+    { "from": "engine_guard", "to": "sprint_contract", "when": "next_screen", "loop": "screens" },
+    { "from": "engine_guard", "to": "full_walkthrough", "when": "all_screens_done" },
+    { "from": "full_walkthrough", "to": "sprint_contract", "when": "failed", "loop": "walkthrough_rounds" },
+    { "from": "full_walkthrough", "to": "human_test", "when": "passed" },
+    { "from": "human_test", "to": "sprint_contract", "when": "issues_found", "loop": "walkthrough_rounds" },
+    { "from": "human_test", "to": "human_release", "when": "passed" },
+    { "from": "human_release", "to": "ship", "when": "approved" }
+  ]
+}
