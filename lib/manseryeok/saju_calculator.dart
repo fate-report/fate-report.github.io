@@ -364,6 +364,9 @@ class SajuCalculator {
     if (!hourUnknown && applyLocalTime) {
       final offset = trueSolarOffsetMinutes(placeName, birthDate: dstDt);
       solarDt = dstDt.add(Duration(minutes: offset.round()));
+      if (findBirthPlace(placeName) == null) {
+        warnings.add('출생지를 고르지 않아 서울 기준으로 태어난 시간을 보정했어요. 다른 지역에서 태어났다면 출생지를 골라 주세요.');
+      }
     }
 
     if (!hourUnknown && isDst(rawDt)) {

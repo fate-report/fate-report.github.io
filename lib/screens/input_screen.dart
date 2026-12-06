@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
+import '../services/input_draft.dart';
 import '../manseryeok/ganzhi.dart';
 import '../manseryeok/saju_calculator.dart';
 import '../manseryeok/saju_explainer.dart';
@@ -49,6 +50,17 @@ class _InputScreenState extends State<InputScreen> {
     } catch (_) {}
     _user = appState?.user ?? UserProfile();
     _partner = appState?.partner ?? PartnerProfile();
+    // 새로고침으로 앱 상태가 비었으면 탭에 임시 저장된 입력을 되살린다.
+    if (_user.birthDate == null && _user.gender.isEmpty) {
+      InputDraft.restoreInto(_user, _partner);
+    }
+  }
+
+  // 입력이 바뀔 때마다 탭 임시 저장소에 저장한다.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    InputDraft.save(_user, _partner);
   }
 
   @override
@@ -203,9 +215,11 @@ class _InputScreenState extends State<InputScreen> {
   bool get _canProceed {
     if (_step == 0) {
       final meOk = _user.birthDate != null &&
+          _user.gender.isNotEmpty &&
           !_hasInvalidTimeInput(_user.birthTime, _user.birthTimeUnknown);
       final pOk = !_effectiveNeedsPartner ||
           (_partner.partnerBirthDate != null &&
+              _partner.partnerGender.isNotEmpty &&
               !_hasInvalidTimeInput(
                 _partner.partnerBirthTime,
                 _partner.partnerBirthTimeUnknown,
@@ -1145,6 +1159,14 @@ class _PersonFormState extends State<_PersonForm> {
             value: widget.gender,
             onChanged: widget.onGender,
           ),
+          if (widget.gender.isEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              '성별에 따라 10년 운의 흐름 방향이 달라져서 꼭 골라 주세요.',
+              style: AppTheme.sans(
+                  size: 12.5, color: AppColors.primarySoft, height: 1.4),
+            ),
+          ],
           const SizedBox(height: 16),
           _fieldLabel('생년월일'),
           const SizedBox(height: 8),
@@ -1372,6 +1394,14 @@ class _PersonFormState extends State<_PersonForm> {
               );
             },
           ),
+          if (findBirthPlace(widget.place) == null && widget.applyLocalTime) ...[
+            const SizedBox(height: 6),
+            Text(
+              '고르지 않으면 서울 기준으로 태어난 시간을 보정해요.',
+              style: AppTheme.sans(
+                  size: 12.5, color: AppColors.primarySoft, height: 1.4),
+            ),
+          ],
           const SizedBox(height: 8),
           InkWell(
             borderRadius: BorderRadius.circular(8),
