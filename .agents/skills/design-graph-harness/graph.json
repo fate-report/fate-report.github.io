@@ -15,7 +15,10 @@
         "화면마다 '왜 좋아 보이는지'를 여백, 글자 크기 차이, 색 사용량, 움직임처럼 재거나 가리킬 수 있는 말로 적는다",
         "움직임 레퍼런스는 멈춘 화면이 아니라 움직이는 순서(무엇이 먼저, 얼마나)를 적는다"
       ],
-      "avoid": ["'세련됐다', '고급스럽다' 같은 이유 없는 감상", "한 서비스의 화면을 그대로 옮겨 오기"]
+      "avoid": [
+        "'세련됐다', '고급스럽다' 같은 이유 없는 감상",
+        "한 서비스의 화면을 그대로 옮겨 오기"
+      ]
     },
     "디자인 시스템": {
       "must": [
@@ -25,7 +28,11 @@
         "모든 누르는 요소는 기본·눌림·선택·비활성 상태를 갖고, 터치 영역은 44px 이상",
         "본문 글자와 배경의 명도 대비 4.5:1 이상"
       ],
-      "avoid": ["템플릿에서 흔한 두 색 그라데이션 버튼", "모든 요소에 같은 그림자", "기본 시스템 글꼴"]
+      "avoid": [
+        "템플릿에서 흔한 두 색 그라데이션 버튼",
+        "모든 요소에 같은 그림자",
+        "기본 시스템 글꼴"
+      ]
     },
     "모션 디렉터": {
       "must": [
@@ -35,7 +42,11 @@
         "여러 요소는 동시에가 아니라 0.04~0.08초 간격으로 차례대로 등장한다",
         "움직임 줄이기 설정에서는 움직임 없이 바로 결과를 보여준다"
       ],
-      "avoid": ["계속 반복되는 배경 효과", "0.6초보다 긴 일반 화면 전환", "가짜 진행률"]
+      "avoid": [
+        "계속 반복되는 배경 효과",
+        "0.6초보다 긴 일반 화면 전환",
+        "가짜 진행률"
+      ]
     },
     "캐릭터 아티스트": {
       "must": [
@@ -43,7 +54,10 @@
         "배경을 완전히 지운 투명 그림으로 저장하고 테두리에 얼룩이 없다",
         "64px로 줄여도 무슨 동작인지 알아본다"
       ],
-      "avoid": ["포즈마다 다른 화풍", "흰 테두리나 네모 배경 자국"]
+      "avoid": [
+        "포즈마다 다른 화풍",
+        "흰 테두리나 네모 배경 자국"
+      ]
     },
     "캐릭터 모션": {
       "must": [
@@ -51,7 +65,10 @@
         "동작 전에 살짝 반대로 움직였다가(예비 동작) 움직인다",
         "그림 전체를 움직이되 크기 변화는 3% 이내로 과하지 않게"
       ],
-      "avoid": ["빠르게 흔들기", "멈추지 않고 계속 튀기"]
+      "avoid": [
+        "빠르게 흔들기",
+        "멈추지 않고 계속 튀기"
+      ]
     },
     "카피라이터": {
       "must": [
@@ -59,11 +76,21 @@
         "단정·공포 표현 없이 가능성으로 말한다",
         "버튼 글자는 행동을 말하고 10자 이내"
       ],
-      "avoid": ["'무조건', '반드시', '큰일' 같은 단정·공포 표현", "유치한 의성어 남발", "사주 전문 용어를 설명 없이 쓰기"]
+      "avoid": [
+        "'무조건', '반드시', '큰일' 같은 단정·공포 표현",
+        "유치한 의성어 남발",
+        "사주 전문 용어를 설명 없이 쓰기"
+      ]
     },
     "기술·성능": {
-      "must": ["첫 화면은 3G 휴대폰에서도 2초 안에 보인다", "글꼴은 필요한 글자만 담는다", "용량 예산을 넘으면 자동으로 실패한다"],
-      "avoid": ["실행 중에 큰 글꼴을 내려받기"]
+      "must": [
+        "첫 화면은 3G 휴대폰에서도 2초 안에 보인다",
+        "글꼴은 필요한 글자만 담는다",
+        "용량 예산을 넘으면 자동으로 실패한다"
+      ],
+      "avoid": [
+        "실행 중에 큰 글꼴을 내려받기"
+      ]
     },
     "화면 제작": {
       "must": [
@@ -71,32 +98,76 @@
         "한 화면에서 눌러야 할 것은 하나가 가장 눈에 띈다",
         "레퍼런스 원리(P번호)를 어디에 적용했는지 TRACE.md에 적는다"
       ],
-      "avoid": ["규칙에 없는 값 직접 쓰기", "사주 계산 결과를 바꾸는 수정"]
+      "avoid": [
+        "규칙에 없는 값 직접 쓰기",
+        "사주 계산 결과를 바꾸는 수정"
+      ]
     }
   },
   "nodes": [
     {
-      "id": "refs", "title": "레퍼런스 수집", "kind": "make", "role": "레퍼런스 큐레이터", "needs": [],
+      "id": "refs",
+      "title": "레퍼런스 수집",
+      "kind": "make",
+      "role": "레퍼런스 큐레이터",
+      "needs": [],
       "job": "잘 만든 운세·프리미엄 모바일 서비스의 화면과 움직임을 10개 이상 모으고, 왜 좋아 보이는지를 원리(P1, P2 …)로 뽑는다. 각 원리에는 근거 레퍼런스 번호를 단다. 꼭 지킬 원리에는 (필수)를 붙인다.",
-      "gives": ["design-lab/refs/board.html", "design-lab/refs/principles.md"],
+      "gives": [
+        "design-lab/refs/board.html",
+        "design-lab/refs/principles.md"
+      ],
       "evidence": "design-lab/evidence/refs/*.png",
-      "checks": ["page_basic", "refs_count", "principles_format"]
+      "checks": [
+        "page_basic",
+        "refs_count",
+        "principles_format"
+      ]
     },
     {
-      "id": "refs_pick", "title": "느낌 고르기", "kind": "human", "needs": ["refs"],
+      "id": "refs_pick",
+      "title": "느낌 고르기",
+      "kind": "human",
+      "needs": [
+        "refs"
+      ],
       "job": "사용자가 레퍼런스 보드를 보고 '이 느낌'을 고른다. 고른 원리와 뺄 원리를 principles.md에 반영한다.",
       "retry_to": "refs"
     },
     {
-      "id": "tokens", "title": "디자인 규칙과 부품", "kind": "make", "role": "디자인 시스템", "needs": ["refs_pick"],
+      "id": "tokens",
+      "title": "디자인 규칙과 부품",
+      "kind": "make",
+      "role": "디자인 시스템",
+      "needs": [
+        "refs_pick"
+      ],
       "job": "글꼴(Pretendard), 글자 크기 단계, 색, 간격, 모서리, 그림자를 tokens.css 한 파일에 정한다. 버튼 3종, 선택지, 카드, 입력칸을 기본·눌림·선택·비활성 상태까지 components.html에 만든다. 색과 크기는 tokens.css의 변수만 쓴다.",
-      "gives": ["design-lab/system/tokens.css", "design-lab/system/components.html", "design-lab/system/TRACE.md"],
+      "gives": [
+        "design-lab/system/tokens.css",
+        "design-lab/system/components.html",
+        "design-lab/system/TRACE.md"
+      ],
       "evidence": "design-lab/evidence/tokens/*.png",
-      "checks": ["page_basic", "font_pretendard", "uses_tokens", "press_states", "trace_principles"]
+      "checks": [
+        "page_basic",
+        "font_pretendard",
+        "uses_tokens",
+        "press_states",
+        "trace_principles"
+      ]
     },
     {
-      "id": "tokens_critic", "title": "디자인 규칙 검사", "kind": "critic", "needs": ["tokens"],
-      "inputs": ["design-lab/evidence/tokens/*.png", "design-lab/evidence/refs/*.png", "design-lab/refs/principles.md"],
+      "id": "tokens_critic",
+      "title": "디자인 규칙 검사",
+      "kind": "critic",
+      "needs": [
+        "tokens"
+      ],
+      "inputs": [
+        "design-lab/evidence/tokens/*.png",
+        "design-lab/evidence/refs/*.png",
+        "design-lab/refs/principles.md"
+      ],
       "criteria": {
         "hierarchy": "가장 중요한 것에 눈이 먼저 가는가 (글자 크기·굵기 차이)",
         "restraint": "색과 효과를 아껴 썼는가 (템플릿 같은 그라데이션, 과한 그림자 없음)",
@@ -107,15 +178,42 @@
       "retry_to": "tokens"
     },
     {
-      "id": "motion_lab", "title": "움직임 놀이터", "kind": "make", "role": "모션 디렉터", "needs": ["refs_pick"],
+      "id": "motion_lab",
+      "title": "움직임 놀이터",
+      "kind": "make",
+      "role": "모션 디렉터",
+      "needs": [
+        "refs_pick"
+      ],
       "job": "버튼 누르기, 선택지 고르기, 카드 나타나기, 화면 넘기기, 결과 공개, 차례로 등장하기를 각각 2~3가지 버전(차분/통통/부드럽게)으로 휴대폰에서 직접 눌러 볼 수 있게 만든다. 각 버전의 시간과 곡선을 motion.json에 적는다. 증거는 움직임을 멈춰 시간별로 찍은 연속 사진(<항목>-<버전>-t<밀리초>.png)이다.",
-      "gives": ["design-lab/motion/lab.html", "design-lab/motion/motion.json", "design-lab/motion/TRACE.md"],
+      "gives": [
+        "design-lab/motion/lab.html",
+        "design-lab/motion/motion.json",
+        "design-lab/motion/TRACE.md"
+      ],
       "evidence": "design-lab/evidence/motion/*-t*.png",
-      "checks": ["page_basic", "reduced_motion", "motion_variants", "motion_frames", "gpu_friendly", "press_states", "trace_principles"]
+      "checks": [
+        "page_basic",
+        "reduced_motion",
+        "motion_variants",
+        "motion_frames",
+        "gpu_friendly",
+        "press_states",
+        "trace_principles"
+      ]
     },
     {
-      "id": "motion_critic", "title": "움직임 검사 (연속 사진)", "kind": "critic", "needs": ["motion_lab"],
-      "inputs": ["design-lab/evidence/motion/*-t*.png", "design-lab/motion/motion.json", "design-lab/refs/principles.md"],
+      "id": "motion_critic",
+      "title": "움직임 검사 (연속 사진)",
+      "kind": "critic",
+      "needs": [
+        "motion_lab"
+      ],
+      "inputs": [
+        "design-lab/evidence/motion/*-t*.png",
+        "design-lab/motion/motion.json",
+        "design-lab/refs/principles.md"
+      ],
       "criteria": {
         "responsiveness": "누른 직후(t0~t100) 사진에서 반응이 바로 보이는가",
         "easing": "연속 사진의 간격이 자연스럽게 감속·가속하는가 (뚝 끊기거나 일정한 속도가 아닌가)",
@@ -126,15 +224,37 @@
       "retry_to": "motion_lab"
     },
     {
-      "id": "copy", "title": "말투·문구", "kind": "make", "role": "카피라이터", "needs": ["refs_pick"],
+      "id": "copy",
+      "title": "말투·문구",
+      "kind": "make",
+      "role": "카피라이터",
+      "needs": [
+        "refs_pick"
+      ],
       "job": "토끼의 말투를 정하고(voice.md), 첫 화면·입력·기다림·결과·공유의 모든 문구를 lines.json에 적는다. 말투 후보 2가지를 미리보기 페이지에 나란히 보여준다. 금지어 목록을 둔다.",
-      "gives": ["design-lab/copy/voice.md", "design-lab/copy/lines.json", "design-lab/copy/preview.html"],
+      "gives": [
+        "design-lab/copy/voice.md",
+        "design-lab/copy/lines.json",
+        "design-lab/copy/preview.html"
+      ],
       "evidence": "design-lab/evidence/copy/*.png",
-      "checks": ["page_basic", "copy_rules"]
+      "checks": [
+        "page_basic",
+        "copy_rules"
+      ]
     },
     {
-      "id": "copy_critic", "title": "말투 검사", "kind": "critic", "needs": ["copy"],
-      "inputs": ["design-lab/evidence/copy/*.png", "design-lab/copy/lines.json", "design-lab/copy/voice.md"],
+      "id": "copy_critic",
+      "title": "말투 검사",
+      "kind": "critic",
+      "needs": [
+        "copy"
+      ],
+      "inputs": [
+        "design-lab/evidence/copy/*.png",
+        "design-lab/copy/lines.json",
+        "design-lab/copy/voice.md"
+      ],
       "criteria": {
         "voice_consistent": "모든 문구가 같은 토끼가 말하는 것처럼 들리는가",
         "not_cheap": "유치하거나 광고 문구처럼 싸 보이지 않는가",
@@ -144,18 +264,40 @@
       "retry_to": "copy"
     },
     {
-      "id": "rabbit", "title": "토끼 포즈 만들기", "kind": "make", "role": "캐릭터 아티스트", "needs": [],
-      "job": "사용자가 고른 토끼 C(말랑 입체, 달을 안은 흰 토끼)를 같은 캐릭터로 포즈 3개 이상 만든다: 기본(달 안기), 절구질, 끄덕임. 배경을 지운 투명 PNG로 저장하고, 나란히 놓은 비교 페이지를 만든다.",
-      "gives": ["design-lab/art/rabbit/sheet.html", "design-lab/art/rabbit/*.png"],
-      "min_files": { "design-lab/art/rabbit/*.png": 3 },
+      "id": "rabbit",
+      "title": "토끼 포즈 만들기",
+      "kind": "make",
+      "role": "캐릭터 아티스트",
+      "needs": [],
+      "job": "기준 그림 design-lab/art/rabbit/reference/rabbit-c-original.png와 그 README의 캐릭터 기준을 따라 토끼 C를 같은 캐릭터로 포즈 3개 이상 만든다: 기본(달 안기), 절구질, 끄덕임. 배경을 지운 투명 PNG로 저장하고, 나란히 놓은 비교 페이지를 만든다.",
+      "gives": [
+        "design-lab/art/rabbit/sheet.html",
+        "design-lab/art/rabbit/*.png"
+      ],
+      "min_files": {
+        "design-lab/art/rabbit/*.png": 3
+      },
       "evidence": "design-lab/evidence/rabbit/*.png",
-      "checks": ["page_basic", "png_transparent", "rabbit_size"]
+      "checks": [
+        "page_basic",
+        "png_transparent",
+        "rabbit_size"
+      ]
     },
     {
-      "id": "rabbit_critic", "title": "토끼 일관성 검사", "kind": "critic", "needs": ["rabbit"],
-      "inputs": ["design-lab/evidence/rabbit/*.png", "design-lab/art/rabbit/*.png"],
+      "id": "rabbit_critic",
+      "title": "토끼 일관성 검사",
+      "kind": "critic",
+      "needs": [
+        "rabbit"
+      ],
+      "inputs": [
+        "design-lab/evidence/rabbit/*.png",
+        "design-lab/art/rabbit/*.png",
+        "design-lab/art/rabbit/reference/rabbit-c-original.png"
+      ],
       "criteria": {
-        "same_character": "모든 포즈가 같은 토끼로 보이는가 (얼굴, 귀, 비율, 색, 빛 방향)",
+        "same_character": "모든 포즈가 기준 그림(rabbit-c-original.png)과 같은 토끼로 보이는가 (얼굴, 귀, 비율, 색, 빛 방향)",
         "clean_cutout": "배경이 깨끗하게 지워졌는가 (테두리 얼룩, 네모 자국 없음)",
         "pose_readable": "작은 크기(64px)에서도 무슨 동작인지 알아보는가",
         "not_cheap": "흔한 무료 캐릭터처럼 보이지 않는가"
@@ -163,15 +305,39 @@
       "retry_to": "rabbit"
     },
     {
-      "id": "rabbit_motion", "title": "토끼 움직임", "kind": "make", "role": "캐릭터 모션", "needs": ["rabbit_critic"],
+      "id": "rabbit_motion",
+      "title": "토끼 움직임",
+      "kind": "make",
+      "role": "캐릭터 모션",
+      "needs": [
+        "rabbit_critic"
+      ],
       "job": "통과한 토끼 포즈로 장면별 움직임을 만든다: 첫 화면 둥실거리기, 기다림 절구질, 결과 끄덕임. 각각 2가지 버전을 rabbit-motion.json에 적고 motion.html에서 직접 보게 한다. 증거는 연속 사진이다.",
-      "gives": ["design-lab/art/rabbit/motion.html", "design-lab/art/rabbit/rabbit-motion.json"],
+      "gives": [
+        "design-lab/art/rabbit/motion.html",
+        "design-lab/art/rabbit/rabbit-motion.json"
+      ],
       "evidence": "design-lab/evidence/rabbit_motion/*-t*.png",
-      "checks": ["page_basic", "reduced_motion", "motion_variants", "motion_frames", "gpu_friendly"]
+      "checks": [
+        "page_basic",
+        "reduced_motion",
+        "motion_variants",
+        "motion_frames",
+        "gpu_friendly"
+      ]
     },
     {
-      "id": "rabbit_motion_critic", "title": "토끼 움직임 검사", "kind": "critic", "needs": ["rabbit_motion"],
-      "inputs": ["design-lab/evidence/rabbit_motion/*-t*.png", "design-lab/art/rabbit/rabbit-motion.json"],
+      "id": "rabbit_motion_critic",
+      "title": "토끼 움직임 검사",
+      "kind": "critic",
+      "needs": [
+        "rabbit_motion"
+      ],
+      "inputs": [
+        "design-lab/evidence/rabbit_motion/*-t*.png",
+        "design-lab/art/rabbit/rabbit-motion.json",
+        "design-lab/art/rabbit/reference/rabbit-c-original.png"
+      ],
       "criteria": {
         "alive": "토끼가 살아 있는 것처럼 느껴지는가 (기계적으로 위아래만 움직이지 않는가)",
         "calm": "과하지 않고 화면의 다른 내용을 방해하지 않는가",
@@ -180,29 +346,77 @@
       "retry_to": "rabbit_motion"
     },
     {
-      "id": "foundation_pick", "title": "기초 확정 (규칙·움직임·말투·토끼)", "kind": "human",
-      "needs": ["tokens_critic", "motion_critic", "copy_critic", "rabbit_motion_critic"],
+      "id": "foundation_pick",
+      "title": "기초 확정 (규칙·움직임·말투·토끼)",
+      "kind": "human",
+      "needs": [
+        "tokens_critic",
+        "motion_critic",
+        "copy_critic",
+        "rabbit_motion_critic"
+      ],
       "job": "사용자가 한 번에 본다: 부품 페이지, 움직임 놀이터와 토끼 움직임(직접 눌러 보고 항목마다 버전 1개 선택), 말투 후보. 고른 움직임은 각 json의 chosen에 적는다.",
-      "checks_after": ["motion_chosen"],
+      "checks_after": [
+        "motion_chosen"
+      ],
       "retry_to": "tokens"
     },
     {
-      "id": "perf_base", "title": "가벼운 바탕 (글꼴·용량)", "kind": "make", "role": "기술·성능", "needs": [], "auto_only": true,
+      "id": "perf_base",
+      "title": "가벼운 바탕 (글꼴·용량)",
+      "kind": "make",
+      "role": "기술·성능",
+      "needs": [],
+      "auto_only": true,
       "job": "Pretendard를 필요한 글자만 담아 내장하고, 웹 글꼴 23MB를 내려받는 코드를 없앤다. 용량 예산 검사 스크립트를 만든다 (첫 화면 HTML+CSS+그림 300KB 이하).",
-      "gives": ["scripts/check_size_budget.js"],
+      "gives": [
+        "scripts/check_size_budget.js"
+      ],
       "evidence": "design-lab/evidence/perf_base/*.txt",
-      "checks": ["cmd:node scripts/check_size_budget.js"]
+      "checks": [
+        "cmd:node scripts/check_size_budget.js"
+      ]
     },
     {
-      "id": "home", "title": "첫 화면 완성", "kind": "make", "role": "화면 제작", "needs": ["foundation_pick", "perf_base"],
+      "id": "home",
+      "title": "첫 화면 완성",
+      "kind": "make",
+      "role": "화면 제작",
+      "needs": [
+        "foundation_pick",
+        "perf_base"
+      ],
       "job": "확정된 규칙·움직임·말투·토끼만으로 첫 화면(가벼운 HTML)을 끝까지 완성한다. 증거는 정지 화면과 첫 등장 움직임의 연속 사진이다.",
-      "gives": ["design-lab/screens/home.html", "design-lab/screens/TRACE.md"],
+      "gives": [
+        "design-lab/screens/home.html",
+        "design-lab/screens/TRACE.md"
+      ],
       "evidence": "design-lab/evidence/home/*.png",
-      "checks": ["page_basic", "font_pretendard", "uses_tokens", "press_states", "reduced_motion", "motion_tokens_only", "gpu_friendly", "frames_present", "trace_principles", "home_size"]
+      "checks": [
+        "page_basic",
+        "font_pretendard",
+        "uses_tokens",
+        "press_states",
+        "reduced_motion",
+        "motion_tokens_only",
+        "gpu_friendly",
+        "frames_present",
+        "trace_principles",
+        "home_size"
+      ]
     },
     {
-      "id": "home_critic", "title": "첫 화면 검사", "kind": "critic", "needs": ["home"],
-      "inputs": ["design-lab/evidence/home/*.png", "design-lab/evidence/refs/*.png", "design-lab/refs/principles.md"],
+      "id": "home_critic",
+      "title": "첫 화면 검사",
+      "kind": "critic",
+      "needs": [
+        "home"
+      ],
+      "inputs": [
+        "design-lab/evidence/home/*.png",
+        "design-lab/evidence/refs/*.png",
+        "design-lab/refs/principles.md"
+      ],
       "criteria": {
         "want_to_try": "처음 본 2030이 눌러 보고 싶어지는가",
         "premium": "싸 보이는 곳이 없는가 (기본 글꼴, 템플릿 버튼, 붙여 넣은 그림)",
@@ -214,27 +428,67 @@
       "retry_to": "home"
     },
     {
-      "id": "home_pick", "title": "첫 화면 확정", "kind": "human", "needs": ["home_critic"],
+      "id": "home_pick",
+      "title": "첫 화면 확정",
+      "kind": "human",
+      "needs": [
+        "home_critic"
+      ],
       "job": "사용자가 실제 휴대폰으로 첫 화면을 보고 통과시킨다.",
       "retry_to": "home"
     },
     {
-      "id": "app_base", "title": "앱 바탕 옮기기 (Flutter)", "kind": "make", "role": "화면 제작", "needs": ["home_pick"], "auto_only": true,
+      "id": "app_base",
+      "title": "앱 바탕 옮기기 (Flutter)",
+      "kind": "make",
+      "role": "화면 제작",
+      "needs": [
+        "home_pick"
+      ],
+      "auto_only": true,
       "job": "확정된 디자인 규칙과 움직임 값을 Flutter로 옮긴다: lib/theme/tokens.dart, lib/theme/motion.dart, lib/widgets/moon_rabbit.dart. 값은 tokens.css와 motion.json에서 자동 생성하거나 같은지 시험으로 확인한다.",
-      "gives": ["lib/theme/tokens.dart", "lib/theme/motion.dart", "lib/widgets/moon_rabbit.dart"],
+      "gives": [
+        "lib/theme/tokens.dart",
+        "lib/theme/motion.dart",
+        "lib/widgets/moon_rabbit.dart"
+      ],
       "evidence": "design-lab/evidence/app_base/*.txt",
-      "checks": ["cmd:flutter analyze --no-fatal-infos", "cmd:flutter test"]
+      "checks": [
+        "cmd:flutter analyze --no-fatal-infos",
+        "cmd:flutter test"
+      ]
     },
     {
-      "id": "screen_input", "title": "입력 화면", "kind": "make", "role": "화면 제작", "needs": ["app_base"],
+      "id": "screen_input",
+      "title": "입력 화면",
+      "kind": "make",
+      "role": "화면 제작",
+      "needs": [
+        "app_base"
+      ],
       "job": "입력 화면을 확정된 규칙으로 다시 만든다. 사주 계산과 입력 저장 동작은 그대로 둔다.",
-      "gives": ["lib/screens/input_screen.dart"],
+      "gives": [
+        "lib/screens/input_screen.dart"
+      ],
       "evidence": "design-lab/evidence/screen_input/*.png",
-      "checks": ["cmd:flutter analyze --no-fatal-infos", "cmd:flutter test", "frames_present"]
+      "checks": [
+        "cmd:flutter analyze --no-fatal-infos",
+        "cmd:flutter test",
+        "frames_present"
+      ]
     },
     {
-      "id": "screen_input_critic", "title": "입력 화면 검사", "kind": "critic", "needs": ["screen_input"],
-      "inputs": ["design-lab/evidence/screen_input/*.png", "design-lab/evidence/home/*.png", "design-lab/refs/principles.md"],
+      "id": "screen_input_critic",
+      "title": "입력 화면 검사",
+      "kind": "critic",
+      "needs": [
+        "screen_input"
+      ],
+      "inputs": [
+        "design-lab/evidence/screen_input/*.png",
+        "design-lab/evidence/home/*.png",
+        "design-lab/refs/principles.md"
+      ],
       "criteria": {
         "same_family": "첫 화면과 같은 서비스로 보이는가",
         "easy": "처음 쓰는 사람이 막힘 없이 끝까지 입력하는가",
@@ -244,15 +498,36 @@
       "retry_to": "screen_input"
     },
     {
-      "id": "screen_wait", "title": "기다림 화면", "kind": "make", "role": "화면 제작", "needs": ["app_base"],
+      "id": "screen_wait",
+      "title": "기다림 화면",
+      "kind": "make",
+      "role": "화면 제작",
+      "needs": [
+        "app_base"
+      ],
       "job": "AI 풀이를 기다리는 화면을 토끼 절구질 장면으로 만든다. 실제 진행 단계에 맞춰 문구가 바뀌고, 가짜 진행률은 쓰지 않는다.",
-      "gives": ["lib/screens/waiting_view.dart"],
+      "gives": [
+        "lib/screens/waiting_view.dart"
+      ],
       "evidence": "design-lab/evidence/screen_wait/*.png",
-      "checks": ["cmd:flutter analyze --no-fatal-infos", "cmd:flutter test", "frames_present"]
+      "checks": [
+        "cmd:flutter analyze --no-fatal-infos",
+        "cmd:flutter test",
+        "frames_present"
+      ]
     },
     {
-      "id": "screen_wait_critic", "title": "기다림 화면 검사", "kind": "critic", "needs": ["screen_wait"],
-      "inputs": ["design-lab/evidence/screen_wait/*.png", "design-lab/evidence/home/*.png", "design-lab/refs/principles.md"],
+      "id": "screen_wait_critic",
+      "title": "기다림 화면 검사",
+      "kind": "critic",
+      "needs": [
+        "screen_wait"
+      ],
+      "inputs": [
+        "design-lab/evidence/screen_wait/*.png",
+        "design-lab/evidence/home/*.png",
+        "design-lab/refs/principles.md"
+      ],
       "criteria": {
         "not_boring": "30초를 기다려도 지루하거나 불안하지 않은가",
         "honest": "실제로 무엇을 하는 중인지 정직하게 보여주는가",
@@ -261,15 +536,36 @@
       "retry_to": "screen_wait"
     },
     {
-      "id": "screen_result", "title": "결과·공유 화면", "kind": "make", "role": "화면 제작", "needs": ["app_base"],
+      "id": "screen_result",
+      "title": "결과·공유 화면",
+      "kind": "make",
+      "role": "화면 제작",
+      "needs": [
+        "app_base"
+      ],
       "job": "한 줄 답 → 이유 3개 → 이번 주 할 일 → 접힌 자세히 순서로 결과를 다시 만들고, 공유 카드를 만든다. 사주 계산 결과는 바뀌면 안 된다.",
-      "gives": ["lib/screens/result_screen.dart"],
+      "gives": [
+        "lib/screens/result_screen.dart"
+      ],
       "evidence": "design-lab/evidence/screen_result/*.png",
-      "checks": ["cmd:flutter analyze --no-fatal-infos", "cmd:flutter test", "frames_present"]
+      "checks": [
+        "cmd:flutter analyze --no-fatal-infos",
+        "cmd:flutter test",
+        "frames_present"
+      ]
     },
     {
-      "id": "screen_result_critic", "title": "결과·공유 화면 검사", "kind": "critic", "needs": ["screen_result"],
-      "inputs": ["design-lab/evidence/screen_result/*.png", "design-lab/evidence/home/*.png", "design-lab/refs/principles.md"],
+      "id": "screen_result_critic",
+      "title": "결과·공유 화면 검사",
+      "kind": "critic",
+      "needs": [
+        "screen_result"
+      ],
+      "inputs": [
+        "design-lab/evidence/screen_result/*.png",
+        "design-lab/evidence/home/*.png",
+        "design-lab/refs/principles.md"
+      ],
       "criteria": {
         "payoff": "결과가 공개될 때 기다린 보람이 느껴지는가 (연속 사진)",
         "trust": "단정·공포 표현 없이 믿음직한가",
@@ -279,13 +575,24 @@
       "retry_to": "screen_result"
     },
     {
-      "id": "people_test", "title": "실제 사람 시험", "kind": "human",
-      "needs": ["screen_input_critic", "screen_wait_critic", "screen_result_critic"],
+      "id": "people_test",
+      "title": "실제 사람 시험",
+      "kind": "human",
+      "needs": [
+        "screen_input_critic",
+        "screen_wait_critic",
+        "screen_result_critic"
+      ],
       "job": "2030 다섯 명이 실제 휴대폰으로 처음부터 끝까지 써 본다. 통과 기준: 5명 중 4명 이상이 '해보고 싶다, 싸 보이지 않는다'. 결과를 design-lab/tests/people.md에 적는다. 반려할 때는 문제가 있는 화면 칸을 --to로 지정한다.",
       "retry_to": "screen_result"
     },
     {
-      "id": "release", "title": "실제 사이트 반영", "kind": "human", "needs": ["people_test"],
+      "id": "release",
+      "title": "실제 사이트 반영",
+      "kind": "human",
+      "needs": [
+        "people_test"
+      ],
       "job": "사용자가 main 반영을 승인한다. 낡음 표시가 하나라도 있으면 반영할 수 없다.",
       "requires_fresh": true
     }
