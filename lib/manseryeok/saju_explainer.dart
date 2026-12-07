@@ -4,6 +4,7 @@
 library;
 
 import 'birth_place.dart';
+import 'dst_correction.dart';
 import 'ganzhi.dart';
 import 'saju_calculator.dart';
 
@@ -324,11 +325,23 @@ class SajuExplainer {
     String? placeName,
     DateTime? birthDate,
     bool applyLocalTime = true,
+    String calendarType = 'solar',
   }) {
-    final offsetMin = applyLocalTime
-        ? trueSolarOffsetMinutes(placeName, birthDate: birthDate).round()
+    // 엔진(SajuCalculator.calculate)과 같은 순서로 보정한다: 서머타임 → 태어난 곳 경도.
+    // 음력 생일이면 양력 날짜로 바꿔서 서머타임 기간을 판정한다.
+    final solarDate = birthDate == null
+        ? null
+        : SajuCalculator.resolveSolarBirthDate(birthDate, calendarType);
+    final dstMin = (solarDate != null &&
+            isDst(DateTime(solarDate.year, solarDate.month, solarDate.day,
+                hour24, minute)))
+        ? -60
         : 0;
-    final rawTotal = hour24 * 60 + minute + offsetMin;
+    final offsetMin = applyLocalTime
+        ? trueSolarOffsetMinutes(placeName, birthDate: solarDate ?? birthDate)
+            .round()
+        : 0;
+    final rawTotal = hour24 * 60 + minute + dstMin + offsetMin;
     final crossedPrev = rawTotal < 0;
     final wrapped = ((rawTotal % 1440) + 1440) % 1440;
     final adjHour = wrapped ~/ 60;
@@ -354,13 +367,16 @@ class SajuExplainer {
     final placeLabel = place?.name ?? '서울 기본';
     final offsetSign = offsetMin >= 0 ? '+$offsetMin분' : '$offsetMin분';
 
+    final dstLabel = dstMin != 0 ? '서머타임 -60분, ' : '';
     final String note;
     if (!applyLocalTime) {
-      note = '표준시 그대로 $adjText 기준';
+      note = dstMin != 0
+          ? '서머타임(-60분) 반영 시 $adjText 기준'
+          : '표준시 그대로 $adjText 기준';
     } else if (crossedPrev) {
-      note = '$placeLabel 진태양시($offsetSign) 반영 시 전날 $adjText';
+      note = '$dstLabel$placeLabel 진태양시($offsetSign) 반영 시 전날 $adjText';
     } else {
-      note = '$placeLabel 진태양시($offsetSign) 반영 시 약 $adjText';
+      note = '$dstLabel$placeLabel 진태양시($offsetSign) 반영 시 약 $adjText';
     }
 
     return SijinPreview(
