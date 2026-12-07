@@ -91,9 +91,14 @@ function runStaticHarnesses() {
     'K05 절기·표준자오선·DST·자시',
     st.includes('entryTimeKst') &&
       bp.includes('127.5') &&
-      dst.includes('1954, 5, 1') &&
+      // 서머타임: IANA tzdb Rule ROK·한국어 위키백과 기준 (1954년 없음, 1987·88년 2시 시작, 건너뛴 시각은 표준시)
+      !dst.includes('1954, 5, 1') &&
+      dst.includes('DateTime(1987, 5, 10, 2)') &&
+      dst.includes('firstDstClock') &&
+      // 절기 판정은 경도 보정 전 실제 순간(termDt)으로
+      sc.includes('termDt') &&
       sc.includes('isNightJasiBeforeMidnight'),
-    '24절기 KST 시·분 + 127.5°/135° + 1954 포함 DST + 야자시/조자시'
+    '24절기 KST 시·분 + 127.5°/135° + 공식 기록 기준 DST + 절기는 실제 순간 판정 + 야자시/조자시'
   );
 
   const bpMatches = [...bp.matchAll(/BirthPlace\('([^']+)',\s*([0-9.]+)/g)];

@@ -615,6 +615,11 @@ class _PersonForm extends StatefulWidget {
 }
 
 class _PersonFormState extends State<_PersonForm> {
+  /// 음력 생일이면 양력으로 바꾼 날짜 (표준 자오선 기간 판정용)
+  DateTime? get _solarDate => widget.date == null
+      ? null
+      : SajuCalculator.resolveSolarBirthDate(widget.date!, widget.calendar);
+
   late final TextEditingController _nameCtrl;
 
   @override
@@ -816,6 +821,7 @@ class _PersonFormState extends State<_PersonForm> {
         hasExistingValue: parsed != null,
         placeName: widget.place,
         birthDate: widget.date,
+        calendarType: widget.calendar,
         applyLocalTime: widget.applyLocalTime,
         onClear: () => widget.onTime(null),
         onConfirm: (h24, m) {
@@ -861,6 +867,7 @@ class _PersonFormState extends State<_PersonForm> {
       placeName: widget.place,
       birthDate: widget.date,
       applyLocalTime: widget.applyLocalTime,
+      calendarType: widget.calendar,
     );
     return '$period $h12시 $mm분 · ${preview.sijinLabel}';
   }
@@ -1004,7 +1011,7 @@ class _PersonFormState extends State<_PersonForm> {
                                   currentSelected?.name == p.name;
                               final offsetMin = trueSolarOffsetMinutes(
                                 p.name,
-                                birthDate: widget.date,
+                                birthDate: _solarDate,
                               ).round();
                               return InkWell(
                                 borderRadius: BorderRadius.circular(10),
@@ -1342,7 +1349,7 @@ class _PersonFormState extends State<_PersonForm> {
                     : '${selectedPlace.region} · ${selectedPlace.name}';
                 final offsetMin = trueSolarOffsetMinutes(
                   selectedPlace.name,
-                  birthDate: widget.date,
+                  birthDate: _solarDate,
                 ).round();
                 placeLabel =
                     '$displayTitle (진태양시 ${_formatSolarOffset(offsetMin)})';
@@ -1846,6 +1853,7 @@ class _BirthTimePickerDialog extends StatefulWidget {
   final bool hasExistingValue;
   final String? placeName;
   final DateTime? birthDate;
+  final String calendarType;
   final bool applyLocalTime;
   final VoidCallback onClear;
   final void Function(int hour24, int minute) onConfirm;
@@ -1856,6 +1864,7 @@ class _BirthTimePickerDialog extends StatefulWidget {
     required this.hasExistingValue,
     required this.placeName,
     required this.birthDate,
+    required this.calendarType,
     required this.applyLocalTime,
     required this.onClear,
     required this.onConfirm,
@@ -1965,6 +1974,7 @@ class _BirthTimePickerDialogState extends State<_BirthTimePickerDialog> {
       placeName: widget.placeName,
       birthDate: widget.birthDate,
       applyLocalTime: widget.applyLocalTime,
+      calendarType: widget.calendarType,
     );
 
     return AlertDialog(

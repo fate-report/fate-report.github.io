@@ -360,6 +360,16 @@ class SajuCalculator {
     // 1) 기본 일시 및 서머타임/진태양시(역사적 표준자오선 127.5°E/135.0°E 포함) 보정
     final rawDt = DateTime(sYear, sMonth, sDay, hour ?? 12, minute ?? 0);
     final dstDt = hourUnknown ? rawDt : applyDstCorrection(rawDt);
+    // 절기 판정(연주·월주·대운수)용 시각: 태어난 '순간'을 절입 시각표와 같은 기준(UTC+9)으로 맞춘 시각.
+    // - 절입은 전국 어디서나 같은 순간에 일어나므로, 태어난 곳 경도 보정은 여기에 쓰지 않는다
+    //   (경도 보정은 일주·시주에만 쓴다).
+    // - 1908~1911년·1954.3.21~1961.8.9 출생은 당시 시계가 UTC+8:30이었으므로 30분을 더해 UTC+9로 맞춘다.
+    final termDt = hourUnknown
+        ? rawDt
+        : dstDt.add(Duration(
+            minutes:
+                ((koreaMeridian - standardMeridianForDate(dstDt)) * 4).round(),
+          ));
     DateTime solarDt = dstDt;
     if (!hourUnknown && applyLocalTime) {
       final offset = trueSolarOffsetMinutes(placeName, birthDate: dstDt);
@@ -374,14 +384,18 @@ class SajuCalculator {
         '[K05 서머타임(DST) 자동 보정] 대한민국 서머타임 시행 기간 출생으로 1시간을 차감하여 계산했습니다.',
       );
     }
+    if (!hourUnknown) {
+      final dstNote = dstTransitionNote(rawDt);
+      if (dstNote != null) warnings.add(dstNote);
+    }
 
     // K05/K08 절입 시각 전후 24시간 경계 점검
     final termWarn = SolarTerms.checkTermBoundaryWarning(
-      solarDt.year,
-      solarDt.month,
-      solarDt.day,
-      hour: hourUnknown ? null : solarDt.hour,
-      minute: hourUnknown ? null : solarDt.minute,
+      termDt.year,
+      termDt.month,
+      termDt.day,
+      hour: hourUnknown ? null : termDt.hour,
+      minute: hourUnknown ? null : termDt.minute,
     );
     if (termWarn != null) {
       warnings.add('[K05/K08 절기 경계] $termWarn');
@@ -420,11 +434,13 @@ class SajuCalculator {
     final dayBranch = earthlyBranches[dayIdx % 12];
 
     // 3) 년주(年柱) & 4) 월주(月柱): 정밀 절입 시각(입춘·12절기 시·분) 기준 산출
-    final effYear = hourUnknown ? sYear : solarDt.year;
-    final effMonth = hourUnknown ? sMonth : solarDt.month;
-    final effDay = hourUnknown ? sDay : solarDt.day;
-    final effHour = hourUnknown ? 12 : solarDt.hour;
-    final effMin = hourUnknown ? 0 : solarDt.minute;
+    // 절입 시각표(UTC+9)와 같은 기준인 termDt로 비교한다. (경도 보정 시각 solarDt를 쓰면
+    // 절입 직후 수십 분 안에 태어난 사람의 월주·연주가 전 달·전 해로 잘못 판정된다.)
+    final effYear = hourUnknown ? sYear : termDt.year;
+    final effMonth = hourUnknown ? sMonth : termDt.month;
+    final effDay = hourUnknown ? sDay : termDt.day;
+    final effHour = hourUnknown ? 12 : termDt.hour;
+    final effMin = hourUnknown ? 0 : termDt.minute;
 
     final monthBr = SolarTerms.monthBranchIndex(
       effYear,
@@ -489,8 +505,9 @@ class SajuCalculator {
         final rawPillar =
             _hourStem(dayStem, rawHourBrIdx) + earthlyBranches[rawHourBrIdx];
         final corrPillar = hourStem + hourBranchStr;
+        final shiftMin = solarDt.difference(dstDt).inMinutes.abs();
         warnings.add(
-          '[K05 시지 경계] 출생시각이 시지 경계 30분 이내여서 표준시($rawPillar시)와 진태양시 보정($corrPillar시) 간 시주가 다릅니다.',
+          '[K05 시지 경계] 출생시각이 시지 경계 $shiftMin분 이내여서 표준시($rawPillar시)와 진태양시 보정($corrPillar시) 간 시주가 다릅니다.',
         );
       }
     }
@@ -505,6 +522,11 @@ class SajuCalculator {
       birthDay: effDay,
       birthHour: effHour,
       birthMinute: effMin,
+      // 나이는 절기 판정 시각(termDt)이 아니라 실제 양력 생일로 센다.
+      // (1954~61년 12월 31일 밤 출생은 termDt가 다음 해로 넘어갈 수 있다)
+      ageBirthYear: sYear,
+      ageBirthMonth: sMonth,
+      ageBirthDay: sDay,
     );
 
     final yPillar = yearStem + yearBranch;
@@ -618,6 +640,9 @@ class SajuCalculator {
     required int birthDay,
     int birthHour = 12,
     int birthMinute = 0,
+    int? ageBirthYear,
+    int? ageBirthMonth,
+    int? ageBirthDay,
   }) {
     final isYangYear = stemYang[yearStem] ?? true;
     final isMale = gender == 'male';
@@ -638,11 +663,13 @@ class SajuCalculator {
 
     final kst = nowKst();
     final currentYear = kst.year;
-    final beforeBirthday = kst.month < birthMonth ||
-        (kst.month == birthMonth && kst.day < birthDay);
-    final manAge =
-        (currentYear - birthYear - (beforeBirthday ? 1 : 0)).clamp(0, 120);
-    final koreanAge = (currentYear - birthYear + 1).clamp(1, 120);
+    final aY = ageBirthYear ?? birthYear;
+    final aM = ageBirthMonth ?? birthMonth;
+    final aD = ageBirthDay ?? birthDay;
+    final beforeBirthday =
+        kst.month < aM || (kst.month == aM && kst.day < aD);
+    final manAge = (currentYear - aY - (beforeBirthday ? 1 : 0)).clamp(0, 120);
+    final koreanAge = (currentYear - aY + 1).clamp(1, 120);
 
     String currentDaeunTag = '';
     final pillars = <String>[];
