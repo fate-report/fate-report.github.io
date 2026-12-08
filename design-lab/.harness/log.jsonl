@@ -1,0 +1,20 @@
+{"at":"2026-12-06T13:10:09.117Z","cmd":"start","id":"bible","run":"bible-1","force":null}
+{"at":"2026-12-06T13:10:54.231Z","cmd":"done","id":"bible","waived":[]}
+{"at":"2026-12-06T13:14:50.769Z","cmd":"approve","id":"bible_pick","quote":"엉 진행해","to":null}
+{"at":"2026-12-06T13:15:03.920Z","cmd":"start","id":"refs","run":"refs-1","force":null}
+{"at":"2026-12-06T13:15:54.971Z","cmd":"done","id":"refs","waived":[]}
+{"at":"2026-12-06T13:16:06.911Z","cmd":"start","id":"mockups","run":"mockups-1","force":null}
+{"at":"2026-12-06T13:19:04.972Z","cmd":"done","id":"mockups","waived":[]}
+{"at":"2026-12-06T13:23:51.915Z","cmd":"reject","id":"mockup_pick","quote":"B로 확정하는데 뭔가 좀 더 디자인을 더 신경써야하고 말투랑 이런것도 확실히 잡아야 할거 같아 디자인 업그레이드가 필요해 그 이상으로","to":"mockups"}
+{"at":"2026-12-06T13:23:52.064Z","cmd":"start","id":"copy","run":"copy-1","force":null}
+{"at":"2026-12-06T13:24:36.534Z","cmd":"done","id":"copy","waived":[]}
+{"at":"2026-12-06T13:24:36.658Z","cmd":"start","id":"mockups","run":"mockups-2","force":null}
+{"at":"2026-12-06T13:27:51.447Z","cmd":"done","id":"mockups","waived":[]}
+{"at":"2026-12-06T13:31:33.567Z","cmd":"start","id":"copy","run":"copy-2","force":null}
+{"at":"2026-12-06T13:31:33.707Z","cmd":"start","id":"mockups","run":"mockups-3","force":null}
+{"at":"2026-12-06T13:32:10.035Z","cmd":"done","id":"copy","waived":[]}
+{"at":"2026-12-06T13:33:46.533Z","cmd":"done","id":"mockups","waived":[]}
+{"at":"2026-12-06T13:35:29.392Z","cmd":"start","id":"bible","run":"bible-2","force":null}
+{"at":"2026-12-06T13:35:47.826Z","cmd":"done","id":"bible","waived":[]}
+{"at":"2026-12-06T13:35:47.896Z","cmd":"approve","id":"bible_pick","quote":"추천대로 확정","to":null}
+{"at":"2026-12-06T13:35:55.891Z","cmd":"approve","id":"mockup_pick","quote":"추천대로 확정","to":null}

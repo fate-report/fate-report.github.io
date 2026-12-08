@@ -1,0 +1,225 @@
+{
+  "nodes": {
+    "bible": {
+      "status": "done",
+      "attempts": 0,
+      "waivers": [],
+      "history": [
+        {
+          "at": "2026-12-06T13:10:09.115Z",
+          "event": "start",
+          "run": "bible-1"
+        },
+        {
+          "at": "2026-12-06T13:10:54.229Z",
+          "event": "done",
+          "run": "bible-1",
+          "waived": []
+        },
+        {
+          "at": "2026-12-06T13:35:29.391Z",
+          "event": "start",
+          "run": "bible-2"
+        },
+        {
+          "at": "2026-12-06T13:35:47.825Z",
+          "event": "done",
+          "run": "bible-2",
+          "waived": []
+        }
+      ],
+      "run": "bible-2",
+      "started_at": "2026-12-06T13:35:29.390Z",
+      "started_ms": 1796564129391,
+      "done_at": "2026-12-06T13:35:47.823Z",
+      "output_hashes": {
+        "design-lab/BIBLE.md": "9a38997b609d4035",
+        "design-lab/gates/bible_pick.md": "bdaf61cc51a66913"
+      },
+      "passed_at": "2026-12-06T13:35:47.825Z"
+    },
+    "bible_pick": {
+      "status": "approved",
+      "attempts": 0,
+      "waivers": [],
+      "history": [
+        {
+          "at": "2026-12-06T13:14:50.768Z",
+          "event": "approve",
+          "quote": "엉 진행해"
+        },
+        {
+          "at": "2026-12-06T13:35:47.895Z",
+          "event": "approve",
+          "quote": "추천대로 확정"
+        }
+      ],
+      "human": {
+        "decision": "approve",
+        "quote": "추천대로 확정",
+        "at": "2026-12-06T13:35:47.895Z"
+      },
+      "passed_at": "2026-12-06T13:35:47.895Z"
+    },
+    "refs": {
+      "status": "done",
+      "attempts": 0,
+      "waivers": [],
+      "history": [
+        {
+          "at": "2026-12-06T13:15:03.919Z",
+          "event": "start",
+          "run": "refs-1"
+        },
+        {
+          "at": "2026-12-06T13:15:54.969Z",
+          "event": "done",
+          "run": "refs-1",
+          "waived": []
+        }
+      ],
+      "run": "refs-1",
+      "started_at": "2026-12-06T13:15:03.917Z",
+      "started_ms": 1796562903919,
+      "done_at": "2026-12-06T13:15:54.963Z",
+      "output_hashes": {
+        "design-lab/refs/board.html": "8ec36804ebe3c91d",
+        "design-lab/refs/principles.md": "e39197382b09cca3"
+      },
+      "passed_at": "2026-12-06T13:15:54.969Z"
+    },
+    "mockups": {
+      "status": "done",
+      "attempts": 1,
+      "waivers": [],
+      "history": [
+        {
+          "at": "2026-12-06T13:16:06.910Z",
+          "event": "start",
+          "run": "mockups-1"
+        },
+        {
+          "at": "2026-12-06T13:19:04.970Z",
+          "event": "done",
+          "run": "mockups-1",
+          "waived": []
+        },
+        {
+          "at": "2026-12-06T13:23:51.912Z",
+          "event": "sent_back",
+          "why": "사용자 반려: B로 확정하는데 뭔가 좀 더 디자인을 더 신경써야하고 말투랑 이런것도 확실히 잡아야 할거 같아 디자인 업그레이드가 필요해 그 이상으로",
+          "attempt": 1
+        },
+        {
+          "at": "2026-12-06T13:24:36.656Z",
+          "event": "start",
+          "run": "mockups-2"
+        },
+        {
+          "at": "2026-12-06T13:27:51.446Z",
+          "event": "done",
+          "run": "mockups-2",
+          "waived": []
+        },
+        {
+          "at": "2026-12-06T13:31:33.705Z",
+          "event": "start",
+          "run": "mockups-3"
+        },
+        {
+          "at": "2026-12-06T13:33:46.533Z",
+          "event": "done",
+          "run": "mockups-3",
+          "waived": []
+        }
+      ],
+      "run": "mockups-3",
+      "started_at": "2026-12-06T13:31:33.703Z",
+      "started_ms": 1796563893705,
+      "done_at": "2026-12-06T13:33:46.508Z",
+      "output_hashes": {
+        "design-lab/mockups/board.html": "4140f62e5e8a93af",
+        "design-lab/mockups/prompts.md": "3565a8fe65f1a499",
+        "design-lab/mockups/TRACE.md": "3403e0d762130714",
+        "design-lab/mockups/a-home.png": "203df398533cf991",
+        "design-lab/mockups/a-result.png": "4788b7991e6d3528",
+        "design-lab/mockups/b-home.png": "3b0b8143710633f3",
+        "design-lab/mockups/b-result.png": "438aba0533c60f4f",
+        "design-lab/mockups/b2-card.png": "3ea9af01f4a25794",
+        "design-lab/mockups/b2-home.png": "167326e30b675e90",
+        "design-lab/mockups/b2-pillars.png": "aca7b8032c9bcf06",
+        "design-lab/mockups/b2-result-sans.png": "88aba7677c9a38fb",
+        "design-lab/mockups/b2-result-serif.png": "808b23631159247a",
+        "design-lab/mockups/b2-wait.png": "9f1481e3df1c2faf",
+        "design-lab/mockups/b3-myeongsik-pair.png": "448ff4f2023f79d9",
+        "design-lab/mockups/b3-myeongsik.png": "8d8c55a20486cf29",
+        "design-lab/mockups/c-home.png": "c8e1a0b95c66742c",
+        "design-lab/mockups/c-result.png": "a700f45b33050a12",
+        "design-lab/gates/mockup_pick.md": "2590314741e43d36"
+      },
+      "passed_at": "2026-12-06T13:33:46.533Z"
+    },
+    "mockup_pick": {
+      "status": "approved",
+      "attempts": 0,
+      "waivers": [],
+      "history": [
+        {
+          "at": "2026-12-06T13:23:51.912Z",
+          "event": "reject",
+          "quote": "B로 확정하는데 뭔가 좀 더 디자인을 더 신경써야하고 말투랑 이런것도 확실히 잡아야 할거 같아 디자인 업그레이드가 필요해 그 이상으로"
+        },
+        {
+          "at": "2026-12-06T13:35:55.890Z",
+          "event": "approve",
+          "quote": "추천대로 확정"
+        }
+      ],
+      "human": {
+        "decision": "approve",
+        "quote": "추천대로 확정",
+        "at": "2026-12-06T13:35:55.888Z"
+      },
+      "passed_at": "2026-12-06T13:35:55.890Z"
+    },
+    "copy": {
+      "status": "done",
+      "attempts": 0,
+      "waivers": [],
+      "history": [
+        {
+          "at": "2026-12-06T13:23:52.063Z",
+          "event": "start",
+          "run": "copy-1"
+        },
+        {
+          "at": "2026-12-06T13:24:36.531Z",
+          "event": "done",
+          "run": "copy-1",
+          "waived": []
+        },
+        {
+          "at": "2026-12-06T13:31:33.565Z",
+          "event": "start",
+          "run": "copy-2"
+        },
+        {
+          "at": "2026-12-06T13:32:10.033Z",
+          "event": "done",
+          "run": "copy-2",
+          "waived": []
+        }
+      ],
+      "run": "copy-2",
+      "started_at": "2026-12-06T13:31:33.564Z",
+      "started_ms": 1796563893565,
+      "done_at": "2026-12-06T13:32:10.029Z",
+      "output_hashes": {
+        "design-lab/copy/voice.md": "875ad3018a2db0b0",
+        "design-lab/copy/lines.json": "cfaf11e64151e027",
+        "design-lab/copy/preview.html": "ee715c09b6813be4"
+      },
+      "passed_at": "2026-12-06T13:32:10.033Z"
+    }
+  }
+}
