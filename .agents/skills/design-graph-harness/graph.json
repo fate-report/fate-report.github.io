@@ -227,6 +227,7 @@
       "gives": [
         "design-lab/mockups/board.html",
         "design-lab/mockups/prompts.md",
+        "design-lab/mockups/TRACE.md",
         "design-lab/mockups/*.png",
         "design-lab/gates/mockup_pick.md"
       ],

@@ -311,7 +311,7 @@ class Harness {
       const s = this.st(n.id);
       const stale = this.staleReason(n.id);
       let state = s.status;
-      if (!this.passed(n.id) && ['pending', 'redo'].includes(s.status) && !this.unmetNeeds(n).length) state = s.status === 'redo' ? 'redo(할 차례)' : 'ready(할 차례)';
+      if (!this.passed(n.id) && ['pending', 'redo', 'rejected'].includes(s.status) && !this.unmetNeeds(n).length) state = s.status === 'redo' ? 'redo(할 차례)' : 'ready(할 차례)';
       return { id: n.id, title: n.title, kind: n.kind, state, stale, attempts: s.attempts, waivers: s.waivers };
     });
     return rows;
