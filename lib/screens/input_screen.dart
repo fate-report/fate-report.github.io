@@ -429,7 +429,15 @@ class _InputScreenState extends State<InputScreen> {
           partner: _categoryAllowsPartner ? _partner : null,
           includePartnerInLove: _includePartnerInLove,
           onIncludePartnerChanged: (v) {
-            setState(() => _includePartnerInLove = v);
+            setState(() {
+              _includePartnerInLove = v;
+              if (!v &&
+                  (_questionCtrl.text.contains('그 사람') ||
+                      _questionCtrl.text.contains('먼저 연락') ||
+                      _questionCtrl.text.contains('우리 사이'))) {
+                _questionCtrl.clear();
+              }
+            });
           },
           onChanged: () => setState(() {}),
         );
@@ -441,7 +449,11 @@ class _InputScreenState extends State<InputScreen> {
         );
       default:
         return _StepQuestion(
-            category: widget.category, controller: _questionCtrl);
+          category: widget.category,
+          controller: _questionCtrl,
+          hasPartner: _effectiveNeedsPartner,
+          relationStatus: _partner.relationStatus,
+        );
     }
   }
 }
@@ -2015,7 +2027,14 @@ class _StepConfirm extends StatelessWidget {
 class _StepQuestion extends StatelessWidget {
   final AnalysisCategory category;
   final TextEditingController controller;
-  const _StepQuestion({required this.category, required this.controller});
+  final bool hasPartner;
+  final String relationStatus;
+  const _StepQuestion({
+    required this.category,
+    required this.controller,
+    this.hasPartner = false,
+    this.relationStatus = '연애 중',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2105,20 +2124,43 @@ class _StepQuestion extends StatelessWidget {
                 '내 사주에 맞는 일과 돈 관리법은?',
               ];
       case AnalysisCategory.love:
+        if (!hasPartner) {
+          return [
+            '언제쯤 나에게 좋은 인연이 들어올까요?',
+            '나와 오래 편하게 잘 맞는 연애 상대는?',
+            '연애할 때 내가 조심해야 할 패턴은?',
+          ];
+        }
+        if (relationStatus == '이별 후' || relationStatus == '재회 고민') {
+          return [
+            '그 사람은 지금 나를 어떻게 생각할까요?',
+            '먼저 연락하면 다시 만날 수 있을까요?',
+            '상대 마음이 열리는 시기는 언제인가요?',
+          ];
+        }
         return [
           '그 사람은 나를 어떻게 생각할까요?',
-          '지금 먼저 연락해도 될까요?',
-          '나와 잘 맞는 연애 스타일은?',
+          '지금 먼저 다가가거나 연락해도 될까요?',
+          '우리 사이가 더 가까워지는 시기는?',
         ];
       case AnalysisCategory.pattern:
         return [
-          '왜 비슷한 고민을 자꾸 반복할까요?',
-          '덜 지치고 에너지를 잘 쓰는 방법은?',
+          '왜 비슷한 인간관계·감정 소모가 반복될까요?',
+          '돈이 모일 만하면 새는 이유와 재물 해법은?',
+          '내 기질에 맞고 덜 지치는 일·커리어 방향은?',
         ];
       case AnalysisCategory.compatibility:
+        final leadChip = switch (relationStatus) {
+          '이별 후' || '재회 고민' => '우리가 다시 만나도 괜찮을까요?',
+          '부부·결혼 준비' => '결혼해서 오래 함께해도 잘 맞을까요?',
+          '썸·호감' => '이 사람과 연인으로 발전해도 괜찮을까요?',
+          '권태기' => '지금 위기를 넘기고 계속 만나도 될까요?',
+          _ => '이 사람과 계속 만나도 괜찮을까요?',
+        };
         return [
-          '우리 잘 맞는 점과 조심할 점은?',
-          '오래 편하게 만나려면 어떻게 할까요?',
+          leadChip,
+          '우리 잘 맞는 점과 부딪히는 지점은?',
+          '다툼을 줄이고 편하게 지내는 대화법은?',
         ];
     }
   }

@@ -504,12 +504,27 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
-  /// [2단 · 일반] 코드가 정밀 계산한 내 핵심 강점 기운 + 앞으로 12개월 유리한 달 / 조심할 달
+  /// [2단 · 일반/연애/패턴] 카테고리 및 상대방 유무에 맞춰 내 강점·두 사람 타이밍을 정확히 표시
   Widget _timingSnapshotCard() {
-    final snap = widget.user.toSaju().buildTimingSnapshot();
-    final hasLovePartner = widget.category == AnalysisCategory.love &&
+    final isLove = widget.category == AnalysisCategory.love;
+    final hasLovePartner = isLove &&
+        widget.partner != null &&
         _compatComp != null &&
         _compatComp!.compatibilityAvailable;
+
+    final singleSnap =
+        widget.user.toSaju().buildTimingSnapshot(romanceOnly: isLove);
+    final coupleSnap = hasLovePartner
+        ? widget.user
+            .toSaju()
+            .buildCoupleTimingSnapshot(widget.partner!.toSaju())
+        : null;
+
+    final goodMonths =
+        coupleSnap != null ? coupleSnap.goodMonths : singleSnap.goodMonths;
+    final cautionMonths = coupleSnap != null
+        ? coupleSnap.cautionMonths
+        : singleSnap.cautionMonths;
 
     Widget timingPill(String month, String tag, {required bool isGood}) {
       final bg = isGood ? AppColors.goodBg : AppColors.riskBg;
@@ -559,7 +574,11 @@ class _ResultScreenState extends State<ResultScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '만세력 핵심 근거 · 다가오는 타이밍',
+                  hasLovePartner
+                      ? '두 사람 성향 결 · 관계 타이밍'
+                      : isLove
+                          ? '내 연애 강점 · 인연 타이밍'
+                          : '만세력 핵심 근거 · 다가오는 타이밍',
                   style: AppTheme.serif(
                     size: 16,
                     weight: FontWeight.w700,
@@ -584,7 +603,7 @@ class _ResultScreenState extends State<ResultScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '내 핵심 무기  ',
+                      hasLovePartner ? '나의 중심 기질  ' : '내 핵심 무기  ',
                       style: AppTheme.sans(
                         size: 12.2,
                         weight: FontWeight.w700,
@@ -593,7 +612,7 @@ class _ResultScreenState extends State<ResultScreen> {
                     ),
                     Expanded(
                       child: Text(
-                        snap.coreWeaponLabel,
+                        singleSnap.coreWeaponLabel,
                         style: AppTheme.sans(
                           size: 13,
                           weight: FontWeight.w600,
@@ -604,28 +623,53 @@ class _ResultScreenState extends State<ResultScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '의식해 챙길 점  ',
-                      style: AppTheme.sans(
-                        size: 12.2,
-                        weight: FontWeight.w700,
-                        color: AppColors.mutedForeground,
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        snap.missingAreaLabel,
+                if (coupleSnap != null)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '상대 중심 기질  ',
                         style: AppTheme.sans(
-                          size: 12.8,
-                          color: AppColors.primarySoft,
+                          size: 12.2,
+                          weight: FontWeight.w700,
+                          color: AppColors.mutedForeground,
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                      Expanded(
+                        child: Text(
+                          coupleSnap.partnerCoreLabel,
+                          style: AppTheme.sans(
+                            size: 12.8,
+                            weight: FontWeight.w600,
+                            color: AppColors.primarySoft,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '의식해 챙길 점  ',
+                        style: AppTheme.sans(
+                          size: 12.2,
+                          weight: FontWeight.w700,
+                          color: AppColors.mutedForeground,
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          singleSnap.missingAreaLabel,
+                          style: AppTheme.sans(
+                            size: 12.8,
+                            color: AppColors.primarySoft,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 if (hasLovePartner) ...[
                   const SizedBox(height: 6),
                   Row(
@@ -657,7 +701,11 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           const SizedBox(height: 14),
           Text(
-            '앞으로 12개월 유리한 달 (합·성사)',
+            hasLovePartner
+                ? '앞으로 12개월 관계가 가까워지는 달'
+                : isLove
+                    ? '앞으로 12개월 인연 · 호감이 열리는 달'
+                    : '앞으로 12개월 유리한 달 (합·성사)',
             style: AppTheme.sans(
               size: 12.2,
               weight: FontWeight.w700,
@@ -665,7 +713,7 @@ class _ResultScreenState extends State<ResultScreen> {
             ),
           ),
           const SizedBox(height: 7),
-          snap.goodMonths.isEmpty
+          goodMonths.isEmpty
               ? Text(
                   '특정 달에 치우치지 않고 고르게 안정적인 흐름이에요.',
                   style: AppTheme.sans(
@@ -674,13 +722,15 @@ class _ResultScreenState extends State<ResultScreen> {
               : Wrap(
                   spacing: 7,
                   runSpacing: 7,
-                  children: snap.goodMonths
+                  children: goodMonths
                       .map((m) => timingPill(m.monthLabel, m.tag, isGood: true))
                       .toList(),
                 ),
           const SizedBox(height: 12),
           Text(
-            '변동 · 조심할 달 (충·이동수)',
+            isLove
+                ? '감정 기복 · 말투 조심할 달'
+                : '변동 · 조심할 달 (충·이동수)',
             style: AppTheme.sans(
               size: 12.2,
               weight: FontWeight.w700,
@@ -688,7 +738,7 @@ class _ResultScreenState extends State<ResultScreen> {
             ),
           ),
           const SizedBox(height: 7),
-          snap.cautionMonths.isEmpty
+          cautionMonths.isEmpty
               ? Text(
                   '앞으로 1년간 큰 충돌 없이 비교적 평온한 흐름이에요.',
                   style: AppTheme.sans(
@@ -697,7 +747,7 @@ class _ResultScreenState extends State<ResultScreen> {
               : Wrap(
                   spacing: 7,
                   runSpacing: 7,
-                  children: snap.cautionMonths
+                  children: cautionMonths
                       .map(
                           (m) => timingPill(m.monthLabel, m.tag, isGood: false))
                       .toList(),
@@ -705,6 +755,83 @@ class _ResultScreenState extends State<ResultScreen> {
         ],
       ),
     );
+  }
+
+  /// AI가 간혹 줄바꿈(\n\n) 없이 긴 벽돌 문단 1개로 응답하더라도
+  /// 밑줄(**...**) 구간을 깨지 않고 3문장 단위의 읽기 편한 모바일 문단으로 자동 분리
+  List<String> _splitReadableParagraphs(String bodyText) {
+    final rawBlocks = bodyText
+        .split(RegExp(r'\n\s*\n'))
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+
+    final result = <String>[];
+    for (final block in rawBlocks) {
+      if (block.length <= 360 || block.startsWith('[궁합 정량 요약')) {
+        result.add(block);
+        continue;
+      }
+
+      String headingPrefix = '';
+      String prose = block;
+      final firstNl = block.indexOf('\n');
+      if (firstNl > 0) {
+        final firstLine = block.substring(0, firstNl).trim();
+        final isHeading = RegExp(r'^#{1,4}\s+').hasMatch(firstLine) ||
+            (firstLine.startsWith('**') &&
+                firstLine.endsWith('**') &&
+                firstLine.length <= 42);
+        if (isHeading) {
+          headingPrefix = '$firstLine\n';
+          prose = block.substring(firstNl + 1).trim();
+        }
+      }
+
+      final sentences = <String>[];
+      var inBold = false;
+      var start = 0;
+      for (int i = 0; i < prose.length; i++) {
+        if (i + 1 < prose.length && prose[i] == '*' && prose[i + 1] == '*') {
+          inBold = !inBold;
+          i++;
+          continue;
+        }
+        if (!inBold &&
+            (prose[i] == '.' || prose[i] == '!' || prose[i] == '?') &&
+            i + 1 < prose.length &&
+            (prose[i + 1] == ' ' || prose[i + 1] == '\n')) {
+          final seg = prose.substring(start, i + 1).trim();
+          if (seg.isNotEmpty) sentences.add(seg);
+          start = i + 2;
+        }
+      }
+      if (start < prose.length) {
+        final tail = prose.substring(start).trim();
+        if (tail.isNotEmpty) sentences.add(tail);
+      }
+
+      if (sentences.length <= 4) {
+        result.add(block);
+        continue;
+      }
+
+      final chunks = <String>[];
+      for (int i = 0; i < sentences.length; i += 3) {
+        final end = (i + 3 < sentences.length) ? i + 3 : sentences.length;
+        final chunk = sentences.sublist(i, end).join(' ');
+        if (chunks.isNotEmpty && end == sentences.length && chunk.length < 85) {
+          chunks[chunks.length - 1] = '${chunks.last} $chunk';
+        } else {
+          chunks.add(chunk);
+        }
+      }
+      if (chunks.isNotEmpty && headingPrefix.isNotEmpty) {
+        chunks[0] = '$headingPrefix${chunks[0]}';
+      }
+      result.addAll(chunks);
+    }
+    return result;
   }
 
   /// [3단 · 공통] 밑줄 강조된 심층 풀이 + 강점/주의 요약 + 현실 행동 전략을 한 카드에 깔끔하게 통합
@@ -718,11 +845,7 @@ class _ResultScreenState extends State<ResultScreen> {
     required String actionTitle,
     required List<String> actionItems,
   }) {
-    final paragraphs = bodyText
-        .split(RegExp(r'\n\s*\n'))
-        .map((p) => p.trim())
-        .where((p) => p.isNotEmpty)
-        .toList();
+    final paragraphs = _splitReadableParagraphs(bodyText);
 
     return SoftCard(
       padding: const EdgeInsets.all(22),
@@ -1514,9 +1637,20 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
-  /// [2단 · 궁합] 항목별 정량 궁합 점수(1회만 표시) + 다가오는 관계 타이밍 요약
+  /// [2단 · 궁합] 항목별 정량 궁합 점수(1회만 표시) + 두 사람 배우자궁 합·충 월별 타이밍
   Widget _detailScoresCard(CompatResult r) {
-    final snap = widget.user.toSaju().buildTimingSnapshot();
+    final coupleSnap = widget.partner != null
+        ? widget.user
+            .toSaju()
+            .buildCoupleTimingSnapshot(widget.partner!.toSaju())
+        : null;
+    final goodMonths = coupleSnap?.goodMonths ??
+        widget.user.toSaju().buildTimingSnapshot(romanceOnly: true).goodMonths;
+    final cautionMonths = coupleSnap?.cautionMonths ??
+        widget.user
+            .toSaju()
+            .buildTimingSnapshot(romanceOnly: true)
+            .cautionMonths;
     return SoftCard(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -1606,28 +1740,28 @@ class _ResultScreenState extends State<ResultScreen> {
               ),
             );
           }),
-          if (snap.goodMonths.isNotEmpty || snap.cautionMonths.isNotEmpty) ...[
+          if (goodMonths.isNotEmpty || cautionMonths.isNotEmpty) ...[
             const Divider(height: 18, color: AppColors.muted),
-            if (snap.goodMonths.isNotEmpty) ...[
+            if (goodMonths.isNotEmpty) ...[
               Text(
-                '관계 흐름이 부드러운 달: ${snap.goodMonths.map((m) => m.monthLabel).join(', ')}',
+                '두 사람 마음이 잘 통하는 달: ${goodMonths.map((m) => '${m.monthLabel}(${m.tag})').join(', ')}',
                 style: AppTheme.sans(
                   size: 12.2,
                   weight: FontWeight.w600,
                   color: AppColors.signalGreen,
-                  height: 1.4,
+                  height: 1.45,
                 ),
               ),
             ],
-            if (snap.cautionMonths.isNotEmpty) ...[
-              const SizedBox(height: 4),
+            if (cautionMonths.isNotEmpty) ...[
+              const SizedBox(height: 5),
               Text(
-                '감정·말투 조심할 달: ${snap.cautionMonths.map((m) => m.monthLabel).join(', ')}',
+                '감정 · 말투 조심할 달: ${cautionMonths.map((m) => '${m.monthLabel}(${m.tag})').join(', ')}',
                 style: AppTheme.sans(
                   size: 12.2,
                   weight: FontWeight.w600,
                   color: AppColors.goldInk,
-                  height: 1.4,
+                  height: 1.45,
                 ),
               ),
             ],

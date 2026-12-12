@@ -177,33 +177,36 @@ $pinpointFacts
         .map((e) => e.key)
         .toList();
 
-    // 2) 현재 월부터 앞으로 12개월 중 일지(배우자·내면궁) 및 월지(직장·환경궁)와 합(유리월) / 충(변동·주의월)이 되는 달 추출
-    //    (일지 == 월지인 경우에도 양쪽 의미를 모두 독립적으로 보존)
-    final goodMonths = <String>[];
-    final cautionMonths = <String>[];
+    // 2) 현재 월부터 앞으로 12개월 중 연애·관계(일지)와 일·직장·환경(월지) 타이밍을 분리 추출하여
+    //    연애 질문에 직장 이직수가 억지로 섞이거나 '인월·해월' 같은 낯선 한자월이 노출되지 않게 한다.
+    final relGood = <String>[];
+    final relCaution = <String>[];
+    final workGood = <String>[];
+    final workCaution = <String>[];
     for (int offset = 0; offset < 12; offset++) {
       final totalM = (kst.month - 1) + offset;
       final y = kst.year + (totalM ~/ 12);
       final m = (totalM % 12) + 1;
-      final mLabel = (y == kst.year) ? '$m월' : '$y년 $m월';
+      final mLabel = (y == kst.year) ? '올해 $m월' : '$y년 $m월';
       final mBrIdx = (m == 1) ? 11 : (m - 2);
       final targetBranch = SolarTerms.monthBranchOrder[mBrIdx];
       if (harmonyMap[dBr] == targetBranch) {
-        goodMonths.add('$mLabel($targetBranch월·일지합:연애/합의/성사 유리)');
+        relGood.add('$mLabel(마음 열림·인연·합의 성사 유리)');
       }
       if (harmonyMap[mBr] == targetBranch) {
-        goodMonths.add('$mLabel($targetBranch월·월지합:직장/문서/안정 유리)');
+        workGood.add('$mLabel(직장·문서·계약·안정 유리)');
       }
       if (clashMap[dBr] == targetBranch) {
-        cautionMonths.add('$mLabel($targetBranch월·일지충:관계갈등/감정기복/변동 주의)');
+        relCaution.add('$mLabel(감정 기복·서운함·관계 마찰 주의)');
       }
       if (clashMap[mBr] == targetBranch) {
-        cautionMonths.add('$mLabel($targetBranch월·월지충:이직/환경변화/이동수)');
+        workCaution.add('$mLabel(업무 분주함·환경 변화·이직/이동수)');
       }
     }
 
     return '''  • 핵심 무기 십성: ${strongest.key}(${strongest.value}개) | 보완 필요(0개) 영역: ${zeroGroups.isEmpty ? '오행·십성 고름' : zeroGroups.join(', ')}
-  • 앞으로 12개월(${kst.year}년 ${kst.month}월~) 결정적 타이밍 월: [성사·합의·안정 유리월: ${goodMonths.isEmpty ? '평온' : goodMonths.join(', ')}] / [변동·이동·충돌 주의월: ${cautionMonths.isEmpty ? '큰 충돌 없음' : cautionMonths.join(', ')}]''';
+  • 앞으로 12개월 연애·인간관계 타이밍(일지 기준): [유리한 달: ${relGood.isEmpty ? '고른 흐름' : relGood.join(', ')}] / [감정·말투 주의 달: ${relCaution.isEmpty ? '큰 충돌 없음' : relCaution.join(', ')}]
+  • 앞으로 12개월 일·직장·재물·환경 타이밍(월지 기준): [문서·안정 유리 달: ${workGood.isEmpty ? '고른 흐름' : workGood.join(', ')}] / [변동·이동·분주한 달: ${workCaution.isEmpty ? '큰 변동 없음' : workCaution.join(', ')}]''';
   }
 
   /// 결과 화면 2단 [핵심 강점 · 다가오는 타이밍 한눈에 보기] 카드용 쉬운 한국어 정량 스냅샷
@@ -212,7 +215,7 @@ $pinpointFacts
     String missingAreaLabel,
     List<({String monthLabel, String tag})> goodMonths,
     List<({String monthLabel, String tag})> cautionMonths,
-  }) buildTimingSnapshot({DateTime? now}) {
+  }) buildTimingSnapshot({DateTime? now, bool romanceOnly = false}) {
     final kst = SajuCalculator.nowKst(now);
     final dm = dayMaster.isNotEmpty
         ? dayMaster
@@ -303,21 +306,38 @@ $pinpointFacts
       final hitDayGood = harmonyMap[dBr] == targetBranch;
       final hitMonthGood = harmonyMap[mBr] == targetBranch;
       if (hitDayGood && hitMonthGood) {
-        good.add((monthLabel: mLabel, tag: '인연·직장 성사'));
+        good.add((
+          monthLabel: mLabel,
+          tag: romanceOnly ? '새 인연 · 만남 활짝' : '인연·직장 성사',
+        ));
       } else if (hitDayGood) {
-        good.add((monthLabel: mLabel, tag: '인연·합의 유리'));
+        good.add((
+          monthLabel: mLabel,
+          tag: romanceOnly ? '설렘 · 호감 깊어짐' : '인연·합의 유리',
+        ));
       } else if (hitMonthGood) {
-        good.add((monthLabel: mLabel, tag: '직장·문서 안정'));
+        good.add((
+          monthLabel: mLabel,
+          tag: romanceOnly ? '모임 · 소개 인연 유리' : '직장·문서 안정',
+        ));
       }
 
       final hitDayClash = clashMap[dBr] == targetBranch;
       final hitMonthClash = clashMap[mBr] == targetBranch;
       if (hitDayClash && hitMonthClash) {
-        caution.add((monthLabel: mLabel, tag: '관계·환경 큰 변동'));
+        caution.add((
+          monthLabel: mLabel,
+          tag: romanceOnly ? '감정 기복 · 성급함 주의' : '관계·환경 큰 변동',
+        ));
       } else if (hitDayClash) {
-        caution.add((monthLabel: mLabel, tag: '관계·감정기복 주의'));
+        caution.add((
+          monthLabel: mLabel,
+          tag: romanceOnly ? '서운함 · 감정 기복 주의' : '관계·감정기복 주의',
+        ));
       } else if (hitMonthClash) {
-        caution.add((monthLabel: mLabel, tag: '이직·환경 변화수'));
+        if (!romanceOnly) {
+          caution.add((monthLabel: mLabel, tag: '이직·환경 변화수'));
+        }
       }
     }
 
@@ -325,6 +345,68 @@ $pinpointFacts
       coreWeaponLabel: plainGroupNames[topKey] ?? topKey,
       missingAreaLabel:
           zeros.isEmpty ? '다섯 기운이 고르게 분포됨' : zeros.take(2).join(' · '),
+      goodMonths: good,
+      cautionMonths: caution,
+    );
+  }
+
+  /// 두 사람(궁합 · 상대 포함 연애) 전용 배우자·감정궁 합·충 월별 관계 타이밍 스냅샷
+  ({
+    String myCoreLabel,
+    String partnerCoreLabel,
+    List<({String monthLabel, String tag})> goodMonths,
+    List<({String monthLabel, String tag})> cautionMonths,
+  }) buildCoupleTimingSnapshot(SajuResult partner, {DateTime? now}) {
+    final kst = SajuCalculator.nowKst(now);
+    final mySnap = buildTimingSnapshot(now: kst, romanceOnly: true);
+    final pSnap = partner.buildTimingSnapshot(now: kst, romanceOnly: true);
+
+    const harmonyMap = {
+      '자': '축', '축': '자', '인': '해', '해': '인', '묘': '술', '술': '묘',
+      '진': '유', '유': '진', '사': '신', '신': '사', '오': '미', '미': '오',
+    };
+    const clashMap = {
+      '자': '오', '오': '자', '축': '미', '미': '축', '인': '신', '신': '인',
+      '묘': '유', '유': '묘', '진': '술', '술': '진', '사': '해', '해': '사',
+    };
+
+    final myDayBr = dayPillar.length >= 2 ? dayPillar[1] : '';
+    final pDayBr = partner.dayPillar.length >= 2 ? partner.dayPillar[1] : '';
+    final good = <({String monthLabel, String tag})>[];
+    final caution = <({String monthLabel, String tag})>[];
+
+    for (int offset = 0; offset < 12; offset++) {
+      final totalM = (kst.month - 1) + offset;
+      final y = kst.year + (totalM ~/ 12);
+      final m = (totalM % 12) + 1;
+      final mLabel = (y == kst.year) ? '올해 $m월' : '$y년 $m월';
+      final mBrIdx = (m == 1) ? 11 : (m - 2);
+      final targetBranch = SolarTerms.monthBranchOrder[mBrIdx];
+
+      final myGood = harmonyMap[myDayBr] == targetBranch;
+      final pGood = harmonyMap[pDayBr] == targetBranch;
+      if (myGood && pGood) {
+        good.add((monthLabel: mLabel, tag: '두 사람 마음이 깊이 통함'));
+      } else if (pGood) {
+        good.add((monthLabel: mLabel, tag: '상대 마음이 열리는 달'));
+      } else if (myGood) {
+        good.add((monthLabel: mLabel, tag: '대화와 화해가 잘 풀림'));
+      }
+
+      final myClash = clashMap[myDayBr] == targetBranch;
+      final pClash = clashMap[pDayBr] == targetBranch;
+      if (myClash && pClash) {
+        caution.add((monthLabel: mLabel, tag: '둘 다 예민해져 말투 주의'));
+      } else if (pClash) {
+        caution.add((monthLabel: mLabel, tag: '상대가 예민해지는 달'));
+      } else if (myClash) {
+        caution.add((monthLabel: mLabel, tag: '내 서운함이 커지기 쉬움'));
+      }
+    }
+
+    return (
+      myCoreLabel: mySnap.coreWeaponLabel,
+      partnerCoreLabel: pSnap.coreWeaponLabel,
       goodMonths: good,
       cautionMonths: caution,
     );

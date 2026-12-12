@@ -186,7 +186,17 @@ class JevHarnessValidator {
         .replaceAll(r'\n', '\n')
         .replaceAll('\r\n', '\n')
         .replaceAll('***', '**')
-        .replaceAll('`', '');
+        .replaceAll('`', '')
+        // 일반 이용자 가독성을 해치는 괄호형 명리 표기('지민님(무토 일간)', '11월(해월)', '화(火)') 자동 정제
+        .replaceAllMapped(
+          RegExp(r'(\d{1,2}월)\s*\(\s*[인묘진사오미신유술해자축]월\s*\)'),
+          (m) => m.group(1)!,
+        )
+        .replaceAll(
+          RegExp(r'\s*\(\s*[갑을병정무기경신임계][목화토금수]?\s*일간\s*\)'),
+          '',
+        )
+        .replaceAll(RegExp(r'\([木火土金水]\)'), '');
 
     // 하네스 1: 2024년~(curY-1)년 과거 연도 및 (sajuY-1)년 이전 간지를 '올해'로 착각한 환각을 연도 제한 없이 동적 교정
     final staleYears = <String>[

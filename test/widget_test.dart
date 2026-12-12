@@ -182,15 +182,18 @@ void main() {
     expect(yearEndLock.contains('이미 지나간 과거'), true);
     expect(yearEndLock.contains('다가오는 2027년'), true);
 
-    // 2027년 입춘 이후(2027-03-01) '올해 2026년(병오년)' 환각 + 백틱/삼중별표 자동 정제 검증
+    // 2027년 입춘 이후(2027-03-01) '올해 2026년(병오년)' 환각 + 백틱/삼중별표 + 괄호 한자용어 자동 정제 검증
     final cleaned2027 = JevHarnessValidator.sanitizeText(
-      '올해 2026년(병오년)에는 ***핵심*** `일간` 흐름을 보세요.',
+      '지민님(무토 일간)은 올해 2026년(병오년) 11월(해월)에 ***핵심*** `일간` 화(火) 흐름을 보세요.',
       now: DateTime(2027, 3, 1, 12, 0),
     );
     expect(cleaned2027.contains('2026년'), false);
     expect(cleaned2027.contains('병오년'), false);
     expect(cleaned2027.contains('`'), false);
     expect(cleaned2027.contains('***'), false);
+    expect(cleaned2027.contains('무토 일간'), false);
+    expect(cleaned2027.contains('해월'), false);
+    expect(cleaned2027.contains('(火)'), false);
 
     final user = UserProfile(
       userName: '지민',
@@ -215,14 +218,37 @@ void main() {
       category: AnalysisCategory.pattern,
       userQuestion: '',
     );
-    expect(patternPrompt.contains('반복되는 문제·심리 악순환 핵심 초점'), true);
+    expect(patternPrompt.contains('반복 패턴 · 일 · 돈 · 관계 핵심 초점'), true);
     expect(patternPrompt.contains('핵심 밑줄 강조 규칙'), true);
 
-    // 결과 화면 2단 타이밍 스냅샷 정량 산출 검증
+    // 일상 단어('생각', '먼저', '좋아')가 포함된 재물 질문이 연애 속마음 모드로 오작동하지 않는지 검증
+    final moneyWithCommonWords = PromptBuilder.buildGeneral(
+      user: user,
+      category: AnalysisCategory.pattern,
+      userQuestion: '요즘 생각이 많고 돈이 안 모이는데 뭘 먼저 하면 좋아요?',
+    );
+    expect(moneyWithCommonWords.contains('재물·투자·창업 도메인 급소 조준'), true);
+    expect(moneyWithCommonWords.contains('연애 속마음·연락·재회 도메인 급소 조준'), false);
+
+    // 결과 화면 2단 타이밍 스냅샷 및 두 사람 관계 타이밍 스냅샷 정량 산출 검증
     final snap = user.toSaju().buildTimingSnapshot(now: DateTime(2026, 12, 13));
     expect(snap.coreWeaponLabel.isNotEmpty, true);
     expect(snap.missingAreaLabel.isNotEmpty, true);
     expect(snap.goodMonths.isNotEmpty, true);
+
+    final partnerSaju = SajuCalculator.calculate(
+      year: 1994,
+      month: 4,
+      day: 12,
+      hour: 10,
+      minute: 15,
+    );
+    final coupleSnap = user
+        .toSaju()
+        .buildCoupleTimingSnapshot(partnerSaju, now: DateTime(2026, 12, 13));
+    expect(coupleSnap.myCoreLabel.isNotEmpty, true);
+    expect(coupleSnap.partnerCoreLabel.isNotEmpty, true);
+    expect(coupleSnap.goodMonths.isNotEmpty, true);
 
     final mockRes = MockData.general(
       user: user,
