@@ -199,7 +199,7 @@ class _ResultScreenState extends State<ResultScreen> {
                               ? IconButton(
                                   tooltip: '이미지로 저장',
                                   icon: const Icon(Icons.ios_share,
-                                      size: 20, color: AppColors.gold),
+                                      size: 20, color: AppColors.goldInk),
                                   onPressed: _capture,
                                 )
                               : null,
@@ -769,7 +769,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 onTap: () => _askFollowUp(q),
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: AppColors.muted.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(18),
@@ -933,8 +933,8 @@ class _ResultScreenState extends State<ResultScreen> {
             Text(cleanKey,
                 style: AppTheme.serif(
                   size: 15.5,
-                  weight: FontWeight.w600,
-                  color: AppColors.gold,
+                  weight: FontWeight.w700,
+                  color: AppColors.goldInk,
                   height: 1.5,
                 )),
           ],

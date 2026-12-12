@@ -11,9 +11,10 @@ class AppColors {
   static const accent = Color(0xFF453061);
   static const accentSoft = Color(0xFF6B5488);
   static const gold = Color(0xFFC9A646);
+  static const goldInk = Color(0xFF8C6A1F);
   static const goldLight = Color(0xFFE3C97A);
   static const muted = Color(0xFFF3EBDD);
-  static const mutedForeground = Color(0xFF8A8578);
+  static const mutedForeground = Color(0xFF635E53);
   static const ink70 = Color(0xB31A2138);
 
   static const signalGreen = Color(0xFF5FA57E);

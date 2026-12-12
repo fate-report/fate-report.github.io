@@ -64,7 +64,7 @@ class GradientButton extends StatelessWidget {
             boxShadow: gold ? AppShadows.gold : AppShadows.elevated,
           ),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 17),
+            padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 16),
             alignment: Alignment.center,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -75,14 +75,19 @@ class GradientButton extends StatelessWidget {
                       color: gold ? AppColors.primary : Colors.white),
                   const SizedBox(width: 8),
                 ],
-                Text(
-                  label,
-                  style: AppTheme.sans(
-                    size: 15.5,
-                    weight: FontWeight.w700,
-                    color: gold ? AppColors.primary : Colors.white,
-                    height: 1,
-                    letterSpacing: 0.5,
+                Flexible(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.sans(
+                      size: 15.5,
+                      weight: FontWeight.w700,
+                      color: gold ? AppColors.primary : Colors.white,
+                      height: 1.2,
+                      letterSpacing: 0.3,
+                    ),
                   ),
                 ),
               ],
@@ -112,13 +117,14 @@ class SoftOutlineButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.card,
             borderRadius: BorderRadius.circular(AppRadius.button),
-            border: Border.all(color: AppColors.muted, width: 1.5),
+            border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.16), width: 1.5),
           ),
           child: Text(label,
               style: AppTheme.sans(
                   size: 15,
                   weight: FontWeight.w600,
-                  color: AppColors.mutedForeground,
+                  color: AppColors.primarySoft,
                   height: 1)),
         ),
       ),
@@ -154,7 +160,7 @@ class Eyebrow extends StatelessWidget {
       style: AppTheme.sans(
         size: 11.5,
         weight: FontWeight.w700,
-        color: AppColors.gold,
+        color: AppColors.goldInk,
         letterSpacing: 2.5,
         height: 1,
       ),
@@ -238,7 +244,7 @@ class ComingSoonBadge extends StatelessWidget {
           style: AppTheme.sans(
               size: 9.5,
               weight: FontWeight.w700,
-              color: AppColors.gold,
+              color: AppColors.goldInk,
               letterSpacing: 1.5,
               height: 1)),
     );

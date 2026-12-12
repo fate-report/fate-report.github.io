@@ -407,7 +407,7 @@ class _TrustSection extends StatelessWidget {
                         style: AppTheme.serif(
                             size: 13,
                             weight: FontWeight.w700,
-                            color: AppColors.gold)),
+                            color: AppColors.goldInk)),
                   ),
                   const SizedBox(width: 15),
                   Expanded(

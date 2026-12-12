@@ -1003,8 +1003,8 @@ class _PersonFormState extends State<_PersonForm> {
                                 setDialogState(() => selectedGroup = g),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 7,
+                                horizontal: 14,
+                                vertical: 10,
                               ),
                               decoration: BoxDecoration(
                                 color: active
@@ -1409,9 +1409,11 @@ class _PersonFormState extends State<_PersonForm> {
           ],
           const SizedBox(height: 6),
           InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             onTap: () => widget.onTimeUnknown(!widget.timeUnknown),
-            child: Row(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
               children: [
                 Checkbox(
                   value: widget.timeUnknown,
@@ -1426,11 +1428,12 @@ class _PersonFormState extends State<_PersonForm> {
                 Expanded(
                   child: Text('출생시간 모름 (3주 6글자 기준 분석)',
                       style: AppTheme.sans(
-                          size: 12.5,
+                          size: 13,
                           color: AppColors.mutedForeground,
                           height: 1.3)),
                 ),
               ],
+            ),
             ),
           ),
           const SizedBox(height: 12),
@@ -1514,9 +1517,11 @@ class _PersonFormState extends State<_PersonForm> {
           ],
           const SizedBox(height: 8),
           InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             onTap: () => widget.onApplyLocalTime(!widget.applyLocalTime),
-            child: Row(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
               children: [
                 Checkbox(
                   value: widget.applyLocalTime,
@@ -1531,11 +1536,12 @@ class _PersonFormState extends State<_PersonForm> {
                 Expanded(
                   child: Text('지역시(진태양시) 보정 적용',
                       style: AppTheme.sans(
-                          size: 12.5,
+                          size: 13,
                           color: AppColors.mutedForeground,
                           height: 1.3)),
                 ),
               ],
+            ),
             ),
           ),
         ],
@@ -1622,7 +1628,7 @@ class _RelationSelector extends StatelessWidget {
                 onTap: () => onChanged(o),
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                   decoration: BoxDecoration(
                     color: active
                         ? AppColors.accent.withValues(alpha: 0.12)
@@ -1954,7 +1960,7 @@ class _StepQuestion extends StatelessWidget {
               onTap: () => controller.text = ex,
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
                 decoration: BoxDecoration(
                   color: AppColors.muted.withValues(alpha: 0.75),
                   borderRadius: BorderRadius.circular(20),
@@ -2454,16 +2460,15 @@ class _PillarConfirmCardState extends State<_PillarConfirmCard> {
                           onPressed: widget.onResetAuto,
                           style: TextButton.styleFrom(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 4,
+                              horizontal: 10,
+                              vertical: 10,
                             ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            minimumSize: const Size(44, 44),
                           ),
                           child: Text(
                             '자동 복원',
                             style: AppTheme.sans(
-                              size: 12,
+                              size: 13,
                               weight: FontWeight.w600,
                               color: AppColors.mutedForeground,
                               height: 1,
@@ -2474,23 +2479,22 @@ class _PillarConfirmCardState extends State<_PillarConfirmCard> {
                         onPressed: widget.onEdit,
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
+                            horizontal: 10,
+                            vertical: 10,
                           ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(44, 44),
                         ),
                         icon: const Icon(
                           Icons.edit_outlined,
-                          size: 15,
-                          color: AppColors.gold,
+                          size: 16,
+                          color: AppColors.goldInk,
                         ),
                         label: Text(
                           '수정',
                           style: AppTheme.sans(
-                            size: 13,
-                            weight: FontWeight.w600,
-                            color: AppColors.gold,
+                            size: 13.5,
+                            weight: FontWeight.w700,
+                            color: AppColors.goldInk,
                             height: 1,
                           ),
                         ),
