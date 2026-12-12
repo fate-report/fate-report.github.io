@@ -205,6 +205,130 @@ $pinpointFacts
     return '''  • 핵심 무기 십성: ${strongest.key}(${strongest.value}개) | 보완 필요(0개) 영역: ${zeroGroups.isEmpty ? '오행·십성 고름' : zeroGroups.join(', ')}
   • 앞으로 12개월(${kst.year}년 ${kst.month}월~) 결정적 타이밍 월: [성사·합의·안정 유리월: ${goodMonths.isEmpty ? '평온' : goodMonths.join(', ')}] / [변동·이동·충돌 주의월: ${cautionMonths.isEmpty ? '큰 충돌 없음' : cautionMonths.join(', ')}]''';
   }
+
+  /// 결과 화면 2단 [핵심 강점 · 다가오는 타이밍 한눈에 보기] 카드용 쉬운 한국어 정량 스냅샷
+  ({
+    String coreWeaponLabel,
+    String missingAreaLabel,
+    List<({String monthLabel, String tag})> goodMonths,
+    List<({String monthLabel, String tag})> cautionMonths,
+  }) buildTimingSnapshot({DateTime? now}) {
+    final kst = SajuCalculator.nowKst(now);
+    final dm = dayMaster.isNotEmpty
+        ? dayMaster
+        : (dayPillar.isNotEmpty ? dayPillar[0] : '');
+    if (dm.isEmpty || dayPillar.length < 2) {
+      return (
+        coreWeaponLabel: '균형 잡힌 중심 기운',
+        missingAreaLabel: '치우침 없이 고른 편',
+        goodMonths: const [],
+        cautionMonths: const [],
+      );
+    }
+
+    const harmonyMap = {
+      '자': '축', '축': '자', '인': '해', '해': '인', '묘': '술', '술': '묘',
+      '진': '유', '유': '진', '사': '신', '신': '사', '오': '미', '미': '오',
+    };
+    const clashMap = {
+      '자': '오', '오': '자', '축': '미', '미': '축', '인': '신', '신': '인',
+      '묘': '유', '유': '묘', '진': '술', '술': '진', '사': '해', '해': '사',
+    };
+
+    const plainGroupNames = {
+      '비겁': '주도권 · 단단한 내 중심',
+      '식상': '표현력 · 실행 · 성과 창출',
+      '재성': '현실 감각 · 재물 · 마무리',
+      '관성': '책임감 · 직장 · 신뢰 평판',
+      '인성': '문서 · 계약 · 깊은 통찰력',
+    };
+
+    final counts = <String, int>{
+      '비겁': 0,
+      '식상': 0,
+      '재성': 0,
+      '관성': 0,
+      '인성': 0,
+    };
+    void addTg(String tg) {
+      if (tg == '비견' || tg == '겁재') {
+        counts['비겁'] = counts['비겁']! + 1;
+      } else if (tg == '식신' || tg == '상관') {
+        counts['식상'] = counts['식상']! + 1;
+      } else if (tg == '편재' || tg == '정재') {
+        counts['재성'] = counts['재성']! + 1;
+      } else if (tg == '편관' || tg == '정관') {
+        counts['관성'] = counts['관성']! + 1;
+      } else if (tg == '편인' || tg == '정인') {
+        counts['인성'] = counts['인성']! + 1;
+      }
+    }
+
+    final pillars = [
+      yearPillar,
+      monthPillar,
+      dayPillar,
+      if (!hourUnknown && hourPillar != null) hourPillar!,
+    ];
+    for (int i = 0; i < pillars.length; i++) {
+      final p = pillars[i];
+      if (p.length >= 2) {
+        if (i != 2) addTg(calculateTenGod(dm, p[0]));
+        final mainHidden = (branchHiddenStems[p[1]] ?? const ['']).first;
+        if (mainHidden.isNotEmpty) addTg(calculateTenGod(dm, mainHidden));
+      }
+    }
+
+    final sorted = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final topKey = sorted.first.key;
+    final zeros = counts.entries
+        .where((e) => e.value == 0)
+        .map((e) => plainGroupNames[e.key] ?? e.key)
+        .toList();
+
+    final mBr = monthPillar.length >= 2 ? monthPillar[1] : '';
+    final dBr = dayPillar.length >= 2 ? dayPillar[1] : '';
+    final good = <({String monthLabel, String tag})>[];
+    final caution = <({String monthLabel, String tag})>[];
+
+    for (int offset = 0; offset < 12; offset++) {
+      final totalM = (kst.month - 1) + offset;
+      final y = kst.year + (totalM ~/ 12);
+      final m = (totalM % 12) + 1;
+      final mLabel = (y == kst.year) ? '올해 $m월' : '$y년 $m월';
+      final mBrIdx = (m == 1) ? 11 : (m - 2);
+      final targetBranch = SolarTerms.monthBranchOrder[mBrIdx];
+
+      final hitDayGood = harmonyMap[dBr] == targetBranch;
+      final hitMonthGood = harmonyMap[mBr] == targetBranch;
+      if (hitDayGood && hitMonthGood) {
+        good.add((monthLabel: mLabel, tag: '인연·직장 성사'));
+      } else if (hitDayGood) {
+        good.add((monthLabel: mLabel, tag: '인연·합의 유리'));
+      } else if (hitMonthGood) {
+        good.add((monthLabel: mLabel, tag: '직장·문서 안정'));
+      }
+
+      final hitDayClash = clashMap[dBr] == targetBranch;
+      final hitMonthClash = clashMap[mBr] == targetBranch;
+      if (hitDayClash && hitMonthClash) {
+        caution.add((monthLabel: mLabel, tag: '관계·환경 큰 변동'));
+      } else if (hitDayClash) {
+        caution.add((monthLabel: mLabel, tag: '관계·감정기복 주의'));
+      } else if (hitMonthClash) {
+        caution.add((monthLabel: mLabel, tag: '이직·환경 변화수'));
+      }
+    }
+
+    return (
+      coreWeaponLabel: plainGroupNames[topKey] ?? topKey,
+      missingAreaLabel:
+          zeros.isEmpty ? '다섯 기운이 고르게 분포됨' : zeros.take(2).join(' · '),
+      goodMonths: good,
+      cautionMonths: caution,
+    );
+  }
 }
 
 /// 만세력 계산기.

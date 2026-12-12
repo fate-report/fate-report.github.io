@@ -250,223 +250,474 @@ class _ResultScreenState extends State<ResultScreen> {
 
   String _stripBoldMarkers(String s) => s
       .replaceAll(RegExp(r'^#{1,6}\s*', multiLine: true), '')
+      .replaceAll(RegExp(r'</?u>', caseSensitive: false), '')
       .replaceAll('***', '')
       .replaceAll('**', '')
+      .replaceAll('__', '')
       .replaceAll('`', '')
       .trim();
 
-  Widget _userQuestionBanner({String? directAnswer}) {
-    final q = widget.userQuestion.trim();
-    if (q.isEmpty) return const SizedBox.shrink();
-    final ans = _stripBoldMarkers(directAnswer ?? '');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: SoftCard(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.muted,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                'Q. 나의 질문',
-                style: AppTheme.sans(
-                  size: 12,
-                  weight: FontWeight.w700,
-                  color: AppColors.accent,
-                ),
-              ),
+  String _normalizeUnderlineMarkers(String s) => s
+      .replaceAllMapped(
+        RegExp(r'<u>(.+?)</u>', caseSensitive: false, dotAll: true),
+        (m) => '**${m.group(1)}**',
+      )
+      .replaceAllMapped(
+        RegExp(r'__(.+?)__', dotAll: true),
+        (m) => '**${m.group(1)}**',
+      )
+      .replaceAll('***', '**')
+      .replaceAll('`', '');
+
+  Widget _staggerCard(int idx, Widget child) => StaggeredReveal(
+        index: idx,
+        staggerMs: 65,
+        durationMs: 340,
+        maxDelayMs: 260,
+        offsetY: 14,
+        child: child,
+      );
+
+  Widget _tierBadge(String label, {IconData? icon}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+      decoration: BoxDecoration(
+        color: AppColors.gold.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13.5, color: AppColors.goldInk),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            label,
+            style: AppTheme.sans(
+              size: 11.5,
+              weight: FontWeight.w700,
+              color: AppColors.goldInk,
+              height: 1.15,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 일반·연애·패턴 분석 — 중복 없는 3단 압축 구조
+  /// 1단: 질문 & 핵심 직답 결론 / 2단: 내 강점·다가오는 타이밍 스냅샷 / 3단: 밑줄 강조 심층 풀이 + 행동 전략
+  Widget _generalCards() {
+    final r = _general!;
+    final tier1 = _generalTier1VerdictCard(r);
+    final tier2 = _timingSnapshotCard();
+    final tier3 = _deepBriefingTier3Card(
+      headerTitle: r.briefingTitle.isNotEmpty ? r.briefingTitle : '심층 사주 풀이',
+      bodyText: r.briefingBody.isNotEmpty ? r.briefingBody : r.resultSummary,
+      goodTitle: r.goodTitle.isNotEmpty ? r.goodTitle : '유리하게 작용하는 강점',
+      goodItems: r.goodPoints,
+      riskTitle: r.riskTitle.isNotEmpty ? r.riskTitle : '조심해야 할 함정',
+      riskItems: r.riskPoints,
+      actionTitle: r.actionTitle.isNotEmpty ? r.actionTitle : '지금 바로 해볼 현실 행동',
+      actionItems: r.actionItems,
+    );
+    final footer = _compactFooterCard(r.confidenceStatus, r.warningMessage);
+
+    final cards = <Widget>[tier1, tier2, tier3, footer];
+    return Column(
+      children: [
+        for (int i = 0; i < cards.length; i++) ...[
+          _staggerCard(i, cards[i]),
+          if (i < cards.length - 1) const SizedBox(height: 14),
+        ],
+      ],
+    );
+  }
+
+  /// 궁합 분석 — 점수표·결론 중복을 제거한 3단 압축 구조
+  /// 1단: 신호등 점수 & 핵심 결론 / 2단: 항목별 점수표 & 타이밍 / 3단: 밑줄 강조 심층 풀이 + 현실 전략
+  Widget _compatCards() {
+    final r = _compat!;
+    if (!r.compatibilityAvailable) {
+      final q = widget.userQuestion.trim();
+      return Column(
+        children: [
+          SoftCard(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (q.isNotEmpty) ...[
+                  _tierBadge('Q. 나의 질문', icon: Icons.help_outline_rounded),
+                  const SizedBox(height: 8),
+                  Text(
+                    '“$q”',
+                    style: AppTheme.serif(
+                      size: 16,
+                      weight: FontWeight.w700,
+                      color: AppColors.primary,
+                      height: 1.48,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                _holdCard(r.holdReason ?? '판정 보류'),
+                if (r.finalJudgment.trim().isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  _buildHighlightedRichText(r.finalJudgment.trim(),
+                      fontSize: 14.5),
+                ],
+              ],
+            ),
+          ),
+          if (r.briefingBody.isNotEmpty || r.actionItems.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            _deepBriefingTier3Card(
+              headerTitle: '판정 보류 상세 안내',
+              bodyText: r.briefingBody,
+              goodTitle: '',
+              goodItems: const [],
+              riskTitle: '',
+              riskItems: const [],
+              actionTitle: '정보 보완 방법',
+              actionItems: r.actionItems,
+            ),
+          ],
+          const SizedBox(height: 14),
+          _compactFooterCard(ConfidenceStatus.hold, AppCopy.compatNotice),
+        ],
+      );
+    }
+
+    // 본문 첫머리에 중복 삽입되던 [궁합 정량 요약: ...] 블록은 1·2단 점수 카드와 중복되므로 제거
+    final cleanedBody = r.briefingBody
+        .split(RegExp(r'\n\s*\n'))
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty && !p.startsWith('[궁합 정량 요약'))
+        .join('\n\n');
+
+    final tier1 = _compatTier1VerdictScoreCard(r);
+    final tier2 = _detailScoresCard(r);
+    final tier3 = _deepBriefingTier3Card(
+      headerTitle: r.briefingTitle.isNotEmpty ? r.briefingTitle : '두 사람 심층 궁합 풀이',
+      bodyText: cleanedBody.isNotEmpty ? cleanedBody : r.finalJudgment,
+      goodTitle: r.goodTitle.isNotEmpty ? r.goodTitle : '잘 맞는 시너지 포인트',
+      goodItems: r.goodParts,
+      riskTitle: r.riskTitle.isNotEmpty ? r.riskTitle : '조심할 마찰 포인트',
+      riskItems: r.riskParts,
+      actionTitle: r.actionTitle.isNotEmpty ? r.actionTitle : '지금 바로 해볼 현실 대화·행동',
+      actionItems: r.actionItems,
+    );
+    final footer = _compactFooterCard(r.confidenceStatus, AppCopy.compatNotice);
+
+    final cards = <Widget>[tier1, tier2, tier3, footer];
+    return Column(
+      children: [
+        for (int i = 0; i < cards.length; i++) ...[
+          _staggerCard(i, cards[i]),
+          if (i < cards.length - 1) const SizedBox(height: 14),
+        ],
+      ],
+    );
+  }
+
+  /// [1단 · 일반] 질문(있을 경우) + 명확한 한 줄 직답 결론을 한 카드에 통합
+  Widget _generalTier1VerdictCard(AnalysisResult r) {
+    final q = widget.userQuestion.trim();
+    final hasQ = q.isNotEmpty;
+    final cleanTitle = _stripBoldMarkers(r.resultTitle);
+    final rawVerdict =
+        r.keyPoint.trim().isNotEmpty ? r.keyPoint.trim() : r.resultSummary.trim();
+
+    return SoftCard(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasQ) ...[
+            _tierBadge('Q. 나의 질문', icon: Icons.chat_outlined),
             const SizedBox(height: 10),
             Text(
               '“$q”',
               style: AppTheme.serif(
-                size: 16.5,
+                size: 16,
                 weight: FontWeight.w700,
-                color: AppColors.primary,
+                color: AppColors.primarySoft,
                 height: 1.48,
               ),
             ),
-            if (ans.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(13),
-                decoration: BoxDecoration(
-                  color: AppColors.muted.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(12),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Divider(height: 1, color: AppColors.muted),
+            ),
+          ] else ...[
+            _tierBadge('핵심 결론', icon: Icons.auto_awesome_outlined),
+            const SizedBox(height: 12),
+          ],
+          if (cleanTitle.isNotEmpty)
+            Text(
+              cleanTitle,
+              style: AppTheme.serif(
+                size: 21,
+                weight: FontWeight.w700,
+                color: AppColors.primary,
+                height: 1.4,
+              ),
+            ),
+          if (rawVerdict.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+              decoration: BoxDecoration(
+                color: AppColors.muted.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(13),
+                border: const Border(
+                  left: BorderSide(color: AppColors.gold, width: 3.5),
                 ),
-                child: Row(
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hasQ ? 'A. 한눈에 보는 직답' : '핵심 포인트',
+                    style: AppTheme.sans(
+                      size: 11.5,
+                      weight: FontWeight.w700,
+                      color: AppColors.goldInk,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  _buildHighlightedRichText(
+                    rawVerdict,
+                    fontSize: 15,
+                    isLead: true,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// [2단 · 일반] 코드가 정밀 계산한 내 핵심 강점 기운 + 앞으로 12개월 유리한 달 / 조심할 달
+  Widget _timingSnapshotCard() {
+    final snap = widget.user.toSaju().buildTimingSnapshot();
+    final hasLovePartner = widget.category == AnalysisCategory.love &&
+        _compatComp != null &&
+        _compatComp!.compatibilityAvailable;
+
+    Widget timingPill(String month, String tag, {required bool isGood}) {
+      final bg = isGood ? AppColors.goodBg : AppColors.riskBg;
+      final border = isGood
+          ? AppColors.signalGreen.withValues(alpha: 0.35)
+          : AppColors.gold.withValues(alpha: 0.45);
+      final dotColor = isGood ? AppColors.signalGreen : AppColors.goldInk;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '$month · $tag',
+              style: AppTheme.sans(
+                size: 12.2,
+                weight: FontWeight.w600,
+                color: AppColors.primary,
+                height: 1.2,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SoftCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.compass_calibration_outlined,
+                  size: 18, color: AppColors.goldInk),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '만세력 핵심 근거 · 다가오는 타이밍',
+                  style: AppTheme.serif(
+                    size: 16,
+                    weight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: AppColors.muted.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'A.',
-                      style: AppTheme.serif(
-                        size: 15.5,
+                      '내 핵심 무기  ',
+                      style: AppTheme.sans(
+                        size: 12.2,
                         weight: FontWeight.w700,
-                        color: AppColors.accent,
+                        color: AppColors.goldInk,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        ans,
-                        style: AppTheme.serif(
-                          size: 14.8,
-                          weight: FontWeight.w700,
+                        snap.coreWeaponLabel,
+                        style: AppTheme.sans(
+                          size: 13,
+                          weight: FontWeight.w600,
                           color: AppColors.primary,
-                          height: 1.48,
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ],
-        ),
+                const SizedBox(height: 6),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '의식해 챙길 점  ',
+                      style: AppTheme.sans(
+                        size: 12.2,
+                        weight: FontWeight.w700,
+                        color: AppColors.mutedForeground,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        snap.missingAreaLabel,
+                        style: AppTheme.sans(
+                          size: 12.8,
+                          color: AppColors.primarySoft,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (hasLovePartner) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '두 사람 기본 합  ',
+                        style: AppTheme.sans(
+                          size: 12.2,
+                          weight: FontWeight.w700,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          '궁합 ${_compatComp!.compatibilityScore}점 (${_signalLabel(_compatComp!.signalColor.name).split(' · ').first})',
+                          style: AppTheme.sans(
+                            size: 12.8,
+                            weight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            '앞으로 12개월 유리한 달 (합·성사)',
+            style: AppTheme.sans(
+              size: 12.2,
+              weight: FontWeight.w700,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 7),
+          snap.goodMonths.isEmpty
+              ? Text(
+                  '특정 달에 치우치지 않고 고르게 안정적인 흐름이에요.',
+                  style: AppTheme.sans(
+                      size: 12.5, color: AppColors.mutedForeground),
+                )
+              : Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: snap.goodMonths
+                      .map((m) => timingPill(m.monthLabel, m.tag, isGood: true))
+                      .toList(),
+                ),
+          const SizedBox(height: 12),
+          Text(
+            '변동 · 조심할 달 (충·이동수)',
+            style: AppTheme.sans(
+              size: 12.2,
+              weight: FontWeight.w700,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 7),
+          snap.cautionMonths.isEmpty
+              ? Text(
+                  '앞으로 1년간 큰 충돌 없이 비교적 평온한 흐름이에요.',
+                  style: AppTheme.sans(
+                      size: 12.5, color: AppColors.mutedForeground),
+                )
+              : Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: snap.cautionMonths
+                      .map(
+                          (m) => timingPill(m.monthLabel, m.tag, isGood: false))
+                      .toList(),
+                ),
+        ],
       ),
     );
   }
 
-  Widget _staggerCard(int idx, Widget child) => StaggeredReveal(
-        index: idx,
-        staggerMs: 60,
-        durationMs: 340,
-        maxDelayMs: 300,
-        offsetY: 14,
-        child: child,
-      );
-
-  Widget _generalCards() {
-    final r = _general!;
-    final showSummaryInHeader =
-        r.resultSummary.isNotEmpty && r.resultSummary != r.briefingBody;
-    final cards = <Widget>[
-      if (widget.userQuestion.trim().isNotEmpty) _userQuestionBanner(),
-      _keyResultCard(
-        r.resultTitle,
-        r.keyPoint,
-        showSummaryInHeader ? r.resultSummary : '',
-      ),
-      if (r.briefingBody.isNotEmpty)
-        _masterBriefingCard(
-          r.briefingTitle.isNotEmpty ? r.briefingTitle : '마스터 심층 브리핑',
-          r.briefingBody,
-        ),
-      if (r.goodPoints.isNotEmpty)
-        _listCard(
-          r.goodTitle.isNotEmpty ? r.goodTitle : '유리한 기회 · 강점 요인',
-          r.goodPoints,
-          AppColors.goodBg,
-          AppColors.signalGreen,
-          Icons.eco_outlined,
-        ),
-      if (r.riskPoints.isNotEmpty)
-        _listCard(
-          r.riskTitle.isNotEmpty ? r.riskTitle : '주의할 리스크 요인',
-          r.riskPoints,
-          AppColors.riskBg,
-          AppColors.gold,
-          Icons.warning_amber_rounded,
-        ),
-      if (r.actionItems.isNotEmpty)
-        _actionCard(
-          r.actionItems,
-          title: r.actionTitle.isNotEmpty ? r.actionTitle : '지금 바로 해볼 현실 전략',
-        ),
-      _auditFooterCard(r.auditFooter, r.confidenceStatus),
-      _noticeCard(r.warningMessage),
-    ];
-    return Column(
-      children: [
-        for (int i = 0; i < cards.length; i++) ...[
-          _staggerCard(i, cards[i]),
-          if (i < cards.length - 1 &&
-              !(i == 0 && widget.userQuestion.trim().isNotEmpty))
-            const SizedBox(height: 12),
-        ],
-      ],
-    );
-  }
-
-  Widget _compatCards() {
-    final r = _compat!;
-    if (!r.compatibilityAvailable) {
-      return Column(
-        children: [
-          _userQuestionBanner(),
-          _holdCard(r.holdReason ?? '판정 보류'),
-          const SizedBox(height: 12),
-          _keyResultCard('판정 보류', '지금은 점수를 확정하지 않았습니다', r.finalJudgment),
-          const SizedBox(height: 12),
-          if (r.briefingBody.isNotEmpty) ...[
-            _masterBriefingCard('판정 보류 안내', r.briefingBody),
-            const SizedBox(height: 12),
-          ],
-          if (r.actionItems.isNotEmpty) ...[
-            _actionCard(r.actionItems),
-            const SizedBox(height: 12),
-          ],
-          _auditFooterCard(r.auditFooter, ConfidenceStatus.hold),
-          const SizedBox(height: 12),
-          _noticeCard(AppCopy.compatNotice),
-        ],
-      );
-    }
-    final hasQ = widget.userQuestion.trim().isNotEmpty;
-    final cards = <Widget>[
-      if (hasQ) _userQuestionBanner(directAnswer: r.finalJudgment),
-      _scoreCard(r),
-      _detailScoresCard(r),
-      if (r.briefingBody.isNotEmpty)
-        _masterBriefingCard(
-          r.briefingTitle.isNotEmpty ? r.briefingTitle : '마스터 궁합 브리핑',
-          r.briefingBody,
-        ),
-      if (r.goodParts.isNotEmpty)
-        _listCard(
-          r.goodTitle.isNotEmpty ? r.goodTitle : '잘 맞는 시너지 요인',
-          r.goodParts,
-          AppColors.goodBg,
-          AppColors.signalGreen,
-          Icons.favorite_outline,
-        ),
-      if (r.riskParts.isNotEmpty)
-        _listCard(
-          r.riskTitle.isNotEmpty ? r.riskTitle : '조심할 마찰 요인',
-          r.riskParts,
-          AppColors.riskBg,
-          AppColors.gold,
-          Icons.warning_amber_rounded,
-        ),
-      if (r.finalJudgment.isNotEmpty && !hasQ)
-        _keyResultCard('핵심 결론 및 관계 운영 방향', '', r.finalJudgment),
-      if (r.actionItems.isNotEmpty)
-        _actionCard(
-          r.actionItems,
-          title: r.actionTitle.isNotEmpty ? r.actionTitle : '지금 바로 해볼 현실 전략',
-        ),
-      _auditFooterCard(r.auditFooter, r.confidenceStatus),
-      _noticeCard(AppCopy.compatNotice),
-    ];
-    return Column(
-      children: [
-        for (int i = 0; i < cards.length; i++) ...[
-          _staggerCard(i, cards[i]),
-          if (i < cards.length - 1 && !(i == 0 && hasQ))
-            const SizedBox(height: 12),
-        ],
-      ],
-    );
-  }
-
-  /// 0절 투트랙(카톡형 이야기체 문단 / 비교·궁합 굵은 소제목) 마스터 브리핑 카드
-  Widget _masterBriefingCard(String headerTitle, String bodyText) {
+  /// [3단 · 공통] 밑줄 강조된 심층 풀이 + 강점/주의 요약 + 현실 행동 전략을 한 카드에 깔끔하게 통합
+  Widget _deepBriefingTier3Card({
+    required String headerTitle,
+    required String bodyText,
+    required String goodTitle,
+    required List<String> goodItems,
+    required String riskTitle,
+    required List<String> riskItems,
+    required String actionTitle,
+    required List<String> actionItems,
+  }) {
     final paragraphs = bodyText
         .split(RegExp(r'\n\s*\n'))
         .map((p) => p.trim())
@@ -480,25 +731,185 @@ class _ResultScreenState extends State<ResultScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.chat_bubble_outline_rounded,
+              const Icon(Icons.menu_book_rounded,
                   size: 18, color: AppColors.accent),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(_stripBoldMarkers(headerTitle),
-                    style: AppTheme.serif(
-                      size: 16.5,
-                      weight: FontWeight.w700,
-                      color: AppColors.primary,
-                    )),
+                child: Text(
+                  _stripBoldMarkers(headerTitle),
+                  style: AppTheme.serif(
+                    size: 17,
+                    weight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          ...paragraphs.asMap().entries.map((entry) => Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: _renderParagraph(
-                  entry.value,
-                  isLeadParagraph: entry.key == 0,
+          const SizedBox(height: 6),
+          Text(
+            '중요한 핵심 구절에는 밑줄이 그어져 있어요. 밑줄부터 읽어도 핵심이 바로 보입니다.',
+            style: AppTheme.sans(
+              size: 12,
+              color: AppColors.mutedForeground,
+              height: 1.4,
+            ),
+          ),
+          if (paragraphs.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            ...paragraphs.asMap().entries.map((entry) => Padding(
+                  padding: EdgeInsets.only(
+                    bottom: entry.key < paragraphs.length - 1 ? 16 : 4,
+                  ),
+                  child: _renderParagraph(
+                    entry.value,
+                    isLeadParagraph: entry.key == 0,
+                    fontSize: 15.0,
+                  ),
+                )),
+          ],
+          if (goodItems.isNotEmpty || riskItems.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Divider(height: 1, color: AppColors.muted),
+            ),
+            if (goodItems.isNotEmpty)
+              _inlinePointGroup(
+                title: goodTitle,
+                items: goodItems,
+                bg: AppColors.goodBg,
+                dotColor: AppColors.signalGreen,
+                icon: Icons.check_circle_outline_rounded,
+              ),
+            if (goodItems.isNotEmpty && riskItems.isNotEmpty)
+              const SizedBox(height: 10),
+            if (riskItems.isNotEmpty)
+              _inlinePointGroup(
+                title: riskTitle,
+                items: riskItems,
+                bg: AppColors.riskBg,
+                dotColor: AppColors.goldInk,
+                icon: Icons.error_outline_rounded,
+              ),
+          ],
+          if (actionItems.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Divider(height: 1, color: AppColors.muted),
+            ),
+            Row(
+              children: [
+                const Icon(Icons.task_alt_rounded,
+                    size: 17, color: AppColors.accent),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    _stripBoldMarkers(actionTitle),
+                    style: AppTheme.serif(
+                      size: 15.8,
+                      weight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ...actionItems.asMap().entries.map((e) => Padding(
+                  padding: EdgeInsets.only(
+                      bottom: e.key < actionItems.length - 1 ? 10 : 0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 22,
+                        height: 22,
+                        margin: const EdgeInsets.only(top: 1),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppColors.accent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          '${e.key + 1}',
+                          style: AppTheme.sans(
+                            size: 12,
+                            weight: FontWeight.w700,
+                            color: AppColors.accent,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _buildHighlightedRichText(
+                          e.value,
+                          fontSize: 14.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _inlinePointGroup({
+    required String title,
+    required List<String> items,
+    required Color bg,
+    required Color dotColor,
+    required IconData icon,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 16, color: dotColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _stripBoldMarkers(title),
+                  style: AppTheme.sans(
+                    size: 13.2,
+                    weight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...items.map((t) => Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 7),
+                      child: Container(
+                        width: 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: dotColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildHighlightedRichText(t, fontSize: 13.8),
+                    ),
+                  ],
                 ),
               )),
         ],
@@ -506,37 +917,48 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
-  /// 문장 내 **강조 구절**을 파싱하여 굵은 폰트 + 따뜻한 골드 형광펜 하이라이트 배경으로 렌더링
+  /// 문장 내 **강조 구절** / <u>밑줄 구절</u>을 파싱하여 이해하기 쉬운 골드 밑줄 + 굵은 글씨로 렌더링
   Widget _buildHighlightedRichText(
     String rawLine, {
-    double fontSize = 14.8,
+    double fontSize = 15.0,
     bool isLead = false,
   }) {
     final baseStyle = isLead
         ? AppTheme.serif(
-            size: 15.5,
+            size: 15.4,
             weight: FontWeight.w600,
             color: AppColors.primary,
-            height: 1.62,
+            height: 1.68,
           )
         : AppTheme.sans(
             size: fontSize,
             weight: FontWeight.w400,
             color: AppColors.primary,
-            height: 1.65,
+            height: 1.72,
           );
 
-    final highlightStyle = AppTheme.serif(
-      size: isLead ? 15.8 : fontSize + 0.3,
-      weight: FontWeight.w700,
-      color: AppColors.primary,
-      backgroundColor: AppColors.gold.withValues(alpha: 0.22),
-      height: 1.62,
+    final underlineHighlightStyle = (isLead
+            ? AppTheme.serif(
+                size: 15.6,
+                weight: FontWeight.w700,
+                color: AppColors.primary,
+                backgroundColor: AppColors.gold.withValues(alpha: 0.14),
+                height: 1.68,
+              )
+            : AppTheme.sans(
+                size: fontSize,
+                weight: FontWeight.w700,
+                color: AppColors.primary,
+                backgroundColor: AppColors.gold.withValues(alpha: 0.14),
+                height: 1.72,
+              ))
+        .copyWith(
+      decoration: TextDecoration.underline,
+      decorationColor: AppColors.gold.withValues(alpha: 0.95),
+      decorationThickness: 2.3,
     );
 
-    final cleaned = rawLine
-        .replaceAll('***', '**')
-        .replaceAll('`', '');
+    final cleaned = _normalizeUnderlineMarkers(rawLine);
     final spans = <TextSpan>[];
     final regex = RegExp(r'\*\*(.+?)\*\*', dotAll: true);
     int lastEnd = 0;
@@ -549,7 +971,7 @@ class _ResultScreenState extends State<ResultScreen> {
       }
       spans.add(TextSpan(
         text: match.group(1),
-        style: highlightStyle,
+        style: underlineHighlightStyle,
       ));
       lastEnd = match.end;
     }
@@ -598,6 +1020,8 @@ class _ResultScreenState extends State<ResultScreen> {
         final isBoldHeading = trimmed.startsWith('**') &&
             trimmed.endsWith('**') &&
             trimmed.length > 4 &&
+            trimmed.length <= 42 &&
+            !RegExp(r'(?:[.!]|다|요)\*\*$').hasMatch(trimmed) &&
             !trimmed.substring(2, trimmed.length - 2).contains('**');
         if (isHeadingHash || isBoldHeading) {
           final cleanTitle = trimmed
@@ -665,51 +1089,59 @@ class _ResultScreenState extends State<ResultScreen> {
     return '명식 기준 정밀 답변';
   }
 
-  /// 분석 신뢰도 안내 배지 (일반 이용자용 쉬운 문구로 표시)
-  Widget _auditFooterCard(String footerText, ConfidenceStatus s) {
-    late Color bg;
+  /// 신뢰도 배지 + 안내 문구를 합친 조용한 하단 요약 푸터 (카드 개수 낭비 방지)
+  Widget _compactFooterCard(ConfidenceStatus s, String noticeText) {
     late Color iconColor;
     late IconData icon;
     switch (s) {
       case ConfidenceStatus.ok:
-        bg = AppColors.goodBg;
         iconColor = AppColors.signalGreen;
         icon = Icons.verified_outlined;
         break;
       case ConfidenceStatus.partial:
-        bg = AppColors.riskBg;
-        iconColor = AppColors.gold;
+        iconColor = AppColors.goldInk;
         icon = Icons.info_outline;
         break;
       case ConfidenceStatus.hold:
-        bg = AppColors.noticeBg;
         iconColor = AppColors.signalGray;
         icon = Icons.info_outline;
         break;
     }
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: bg,
+        color: AppColors.noticeBg,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: iconColor),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              _friendlyAuditLabel(s),
-              style: AppTheme.sans(
-                size: 13,
-                weight: FontWeight.w600,
-                color: AppColors.primary,
-                height: 1.35,
+          Row(
+            children: [
+              Icon(icon, size: 16, color: iconColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _friendlyAuditLabel(s),
+                  style: AppTheme.sans(
+                    size: 12.5,
+                    weight: FontWeight.w700,
+                    color: AppColors.primary,
+                    height: 1.35,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
+          if (noticeText.trim().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            BodyText(
+              noticeText.trim(),
+              size: 11.8,
+              color: AppColors.mutedForeground,
+            ),
+          ],
         ],
       ),
     );
@@ -915,209 +1347,85 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
-  Widget _keyResultCard(String title, String key, String summary) {
-    final cleanTitle = _stripBoldMarkers(title);
-    final cleanKey = _stripBoldMarkers(key);
-    return SoftCard(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const GoldHairline(width: 32),
-          const SizedBox(height: 14),
-          Text(cleanTitle,
-              style: AppTheme.serif(
-                size: 22,
-                weight: FontWeight.w700,
-                color: AppColors.primary,
-                height: 1.4,
-              )),
-          if (cleanKey.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(cleanKey,
-                style: AppTheme.serif(
-                  size: 15.5,
-                  weight: FontWeight.w700,
-                  color: AppColors.goldInk,
-                  height: 1.5,
-                )),
-          ],
-          if (summary.trim().isNotEmpty) ...[
-            const SizedBox(height: 14),
-            _buildHighlightedRichText(summary.trim(), fontSize: 14.5),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _listCard(String title, List<String> items, Color bg, Color accent,
-      IconData icon) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: accent),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(_stripBoldMarkers(title),
-                    style: AppTheme.serif(
-                      size: 16,
-                      weight: FontWeight.w700,
-                      color: AppColors.primary,
-                    )),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ...items.map((t) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 7),
-                      child: Container(
-                        width: 5,
-                        height: 5,
-                        decoration: BoxDecoration(
-                            color: accent, shape: BoxShape.circle),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: _buildHighlightedRichText(t, fontSize: 14.2)),
-                  ],
-                ),
-              )),
-        ],
-      ),
-    );
-  }
-
-  Widget _actionCard(
-    List<String> items, {
-    String title = '지금 바로 해볼 현실 전략',
-  }) {
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.check_circle_outline,
-                  size: 18, color: AppColors.accent),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(_stripBoldMarkers(title),
-                    style: AppTheme.serif(
-                      size: 16,
-                      weight: FontWeight.w700,
-                      color: AppColors.primary,
-                    )),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ...items.asMap().entries.map((e) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 22,
-                      height: 22,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.accent.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: Text('${e.key + 1}',
-                          style: AppTheme.sans(
-                            size: 12,
-                            weight: FontWeight.w700,
-                            color: AppColors.accent,
-                          )),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child:
-                            _buildHighlightedRichText(e.value, fontSize: 14.2)),
-                  ],
-                ),
-              )),
-        ],
-      ),
-    );
-  }
-
-  Widget _noticeCard(String text) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.noticeBg,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: BodyText(text, size: 12, color: AppColors.mutedForeground),
-    );
-  }
-
-  Widget _scoreCard(CompatResult r) {
+  /// [1단 · 궁합] 질문(있을 경우) + 신호등 총점 + 한 줄 핵심 결론을 한 카드에 깔끔하게 통합
+  Widget _compatTier1VerdictScoreCard(CompatResult r) {
+    final q = widget.userQuestion.trim();
+    final hasQ = q.isNotEmpty;
     final color = _signalColor(r.signalColor);
     final label = _signalLabel(r.signalColor);
     final desc = _signalDesc(r.signalColor);
+    final verdict = r.finalJudgment.trim();
+
     return SoftCard(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(22),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 150,
-            height: 150,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  width: 150,
-                  height: 150,
-                  child: CircularProgressIndicator(
-                    value: r.compatibilityScore / 100,
-                    strokeWidth: 12,
-                    backgroundColor: AppColors.muted,
-                    valueColor: AlwaysStoppedAnimation(color),
+          if (hasQ) ...[
+            _tierBadge('Q. 나의 질문', icon: Icons.chat_outlined),
+            const SizedBox(height: 10),
+            Text(
+              '“$q”',
+              style: AppTheme.serif(
+                size: 16,
+                weight: FontWeight.w700,
+                color: AppColors.primarySoft,
+                height: 1.48,
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Divider(height: 1, color: AppColors.muted),
+            ),
+          ],
+          Center(
+            child: SizedBox(
+              width: 144,
+              height: 144,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    width: 144,
+                    height: 144,
+                    child: CircularProgressIndicator(
+                      value: r.compatibilityScore / 100,
+                      strokeWidth: 11.5,
+                      backgroundColor: AppColors.muted,
+                      valueColor: AlwaysStoppedAnimation(color),
+                    ),
                   ),
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('${r.compatibilityScore}',
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${r.compatibilityScore}',
                         style: AppTheme.serif(
-                          size: 46,
+                          size: 44,
                           weight: FontWeight.w700,
                           color: AppColors.primary,
                           height: 1,
-                        )),
-                    Text('/ 100',
+                        ),
+                      ),
+                      Text(
+                        '/ 100',
                         style: AppTheme.sans(
-                            size: 12, color: AppColors.mutedForeground)),
-                  ],
-                ),
-              ],
+                          size: 12,
+                          color: AppColors.mutedForeground,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 14),
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
+              color: color.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
@@ -1126,63 +1434,109 @@ class _ResultScreenState extends State<ResultScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Container(
-                      width: 12,
-                      height: 12,
+                      width: 11,
+                      height: 11,
                       decoration:
                           BoxDecoration(color: color, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 8),
-                    Text(label,
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
                         style: AppTheme.serif(
-                          size: 18,
+                          size: 16.5,
                           weight: FontWeight.w700,
                           color: AppColors.primary,
-                        )),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: BodyText(desc,
-                      size: 13,
-                      align: TextAlign.center,
-                      color: AppColors.mutedForeground),
+                const SizedBox(height: 5),
+                BodyText(
+                  desc,
+                  size: 12.8,
+                  align: TextAlign.center,
+                  color: AppColors.mutedForeground,
                 ),
                 if (r.boundaryShiftNotice != null &&
                     r.boundaryShiftNotice!.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Text(
-                      r.boundaryShiftNotice!,
-                      textAlign: TextAlign.center,
-                      style: AppTheme.sans(
-                        size: 11.5,
-                        weight: FontWeight.w600,
-                        color: AppColors.accent,
-                      ),
+                  const SizedBox(height: 7),
+                  Text(
+                    r.boundaryShiftNotice!,
+                    textAlign: TextAlign.center,
+                    style: AppTheme.sans(
+                      size: 11.5,
+                      weight: FontWeight.w600,
+                      color: AppColors.accent,
                     ),
                   ),
                 ],
               ],
             ),
           ),
+          if (verdict.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+              decoration: BoxDecoration(
+                color: AppColors.muted.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(13),
+                border: const Border(
+                  left: BorderSide(color: AppColors.gold, width: 3.5),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hasQ ? 'A. 한눈에 보는 직답' : '핵심 궁합 결론',
+                    style: AppTheme.sans(
+                      size: 11.5,
+                      weight: FontWeight.w700,
+                      color: AppColors.goldInk,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  _buildHighlightedRichText(
+                    verdict,
+                    fontSize: 14.8,
+                    isLead: true,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
+  /// [2단 · 궁합] 항목별 정량 궁합 점수(1회만 표시) + 다가오는 관계 타이밍 요약
   Widget _detailScoresCard(CompatResult r) {
+    final snap = widget.user.toSaju().buildTimingSnapshot();
     return SoftCard(
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('항목별 궁합 점수',
-              style: AppTheme.serif(
-                size: 16,
-                weight: FontWeight.w700,
-                color: AppColors.primary,
-              )),
+          Row(
+            children: [
+              const Icon(Icons.analytics_outlined,
+                  size: 18, color: AppColors.goldInk),
+              const SizedBox(width: 8),
+              Text(
+                '항목별 궁합 점수 · 타이밍 근거',
+                style: AppTheme.serif(
+                  size: 16,
+                  weight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
           ...r.detailedScores.entries.map((e) {
             final isHour = e.key == '시주 보정';
@@ -1196,25 +1550,29 @@ class _ResultScreenState extends State<ResultScreen> {
             final formula = r.itemFormulas[e.key] ?? '';
 
             return Padding(
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.only(bottom: 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(e.key,
-                          style: AppTheme.sans(
-                            size: 13.5,
-                            weight: FontWeight.w700,
-                            color: AppColors.primary,
-                          )),
-                      Text(scoreText,
-                          style: AppTheme.sans(
-                            size: 13,
-                            weight: FontWeight.w600,
-                            color: AppColors.accent,
-                          )),
+                      Text(
+                        e.key,
+                        style: AppTheme.sans(
+                          size: 13.5,
+                          weight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      Text(
+                        scoreText,
+                        style: AppTheme.sans(
+                          size: 13,
+                          weight: FontWeight.w600,
+                          color: AppColors.accent,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -1248,6 +1606,32 @@ class _ResultScreenState extends State<ResultScreen> {
               ),
             );
           }),
+          if (snap.goodMonths.isNotEmpty || snap.cautionMonths.isNotEmpty) ...[
+            const Divider(height: 18, color: AppColors.muted),
+            if (snap.goodMonths.isNotEmpty) ...[
+              Text(
+                '관계 흐름이 부드러운 달: ${snap.goodMonths.map((m) => m.monthLabel).join(', ')}',
+                style: AppTheme.sans(
+                  size: 12.2,
+                  weight: FontWeight.w600,
+                  color: AppColors.signalGreen,
+                  height: 1.4,
+                ),
+              ),
+            ],
+            if (snap.cautionMonths.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                '감정·말투 조심할 달: ${snap.cautionMonths.map((m) => m.monthLabel).join(', ')}',
+                style: AppTheme.sans(
+                  size: 12.2,
+                  weight: FontWeight.w600,
+                  color: AppColors.goldInk,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );

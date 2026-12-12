@@ -104,6 +104,7 @@ $pastMonthRule$yearEndRule
     required String callName,
     required String partnerName,
     required bool hasPartner,
+    required AnalysisCategory category,
     required bool isCompatCategory,
     DateTime? now,
   }) {
@@ -126,19 +127,42 @@ $pastMonthRule$yearEndRule
             (q.contains('할까') && (q.contains('아니면') || q.contains('그냥'))));
 
     if (!hasCustom) {
-      final timingHeading = isYearEnd
-          ? '**다가오는 $nextYear년 관계 흐름과 맞춤 소통 전략**'
-          : '**앞으로의 관계 흐름과 맞춤 소통 전략**';
-      final bodyRule = isCompatCategory
-          ? '- 정량 요약 아래에는 **첫 문장 명확한 결론**을 제시한 뒤, 굵은 소제목(예: `**두 사람이 서로에게 끌리는 진짜 이유**`, `**현실 연애와 대화에서 부딪히기 쉬운 순간**`, `$timingHeading`)을 활용해 3~4문단(전체 650~850자 이내)으로 밀도 있게 풀어주세요. 각 문단에서 가장 핵심이 되는 구절은 `**굵은 글씨**`로 감싸 시각적 포인트를 잡아주세요.'
-          : '- 글머리 기호(•, -)나 번호 매기기(1., 2.)를 쓰지 말고, 순수 문단 줄바꿈(\\n\\n)으로만 친한 전문가가 카톡으로 이야기해 주듯 3~4개 문단(각 문단 2~3문장, 전체 650~850자 이내)으로 밀도 있게 작성하세요. 각 문단에서 가장 핵심이 되는 구절 1곳은 `**굵은 글씨**`로 감싸 시각적 포인트를 잡아주고, 하위 리스트(`goodPoints`, `riskPoints`, `actionItems`)는 각 2개씩(1문장)만 간결히 작성해 JSON 토큰 잘림을 방지하세요.';
+      final periodLabel =
+          isYearEnd ? '남은 연말과 다가오는 $nextYear년' : '올해(${dt.year}년)와 다가오는 시기';
+      String categoryFocus;
+      switch (category) {
+        case AnalysisCategory.basic:
+          categoryFocus =
+              '- **[내 사주 기본·흐름 핵심 초점]**: ① 1문단에서 $callName 사주의 가장 강력한 핵심 무기와 지금 가장 먼저 잡아야 할 방향을 명확히 결론 내리고, ② 2문단에서 겉으로 보이는 모습과 실제 내면 심리·일하는 스타일의 차이를 일상 장면으로 자세히 풀어주세요. ③ 3문단에서 돈과 커리어가 풀리는 조건과 $periodLabel 중 **언제 치고 나가고 언제 조심해야 하는지 구체적 달(몇 월)**을 짚어주고, ④ 4문단에서 에너지를 갉아먹는 습관과 현실 해법을 다정하게 정리하세요.';
+          break;
+        case AnalysisCategory.love:
+          categoryFocus = hasPartner
+              ? '- **[상대 포함 연애·속마음 핵심 초점]**: ① 1문단에서 지금 $partnerName이(가) $callName을 어떻게 느끼고 있는지 속마음과 관계의 핵심 방향부터 분명하게 결론 내리고, ② 2문단에서 두 사람이 서로 강하게 끌리는 지점과 서운함이 쌓이는 대화·감정 온도차를 실제 연애 장면으로 생생하게 풀어주세요. ③ 3문단에서 $periodLabel 중 **관계 전환점이 오거나 가까워지기 좋은 달(몇 월)과 감정 충돌을 조심할 달**을 구체적으로 짚고, ④ 4문단에서 이 상대에게 실제로 마음이 열리는 대화 톤과 다가가는 전략을 자세히 안내하세요.'
+              : '- **[솔로 연애·인연 타이밍 핵심 초점]**: ① 1문단에서 $callName의 연애가 정말 편하고 깊어지려면 어떤 결의 사람을 만나야 하는지 명확한 결론부터 제시하고, ② 2문단에서 호감이 생겼을 때 나타나는 내 연애 습관과 나에게 꼭 맞는 상대의 구체적 성향·말투를 자세히 풀어주세요. ③ 3문단에서 $periodLabel 중 **새로운 인연이나 썸이 들어오기 좋은 구체적 달(몇 월)과 만남의 분위기·계기**를 짚고, ④ 4문단에서 관계 초반에 오해를 줄이고 매력을 살리는 현실 태도를 알려주세요.';
+          break;
+        case AnalysisCategory.pattern:
+          categoryFocus =
+              '- **[반복되는 문제·심리 악순환 핵심 초점]**: ① 1문단에서 왜 $callName에게 비슷한 인간관계 피로·번아웃·돈이나 타이밍 손해가 반복되는지 **진짜 내면의 핵심 원인**부터 정면으로 짚어 결론 내리세요. ② 2문단에서 결정적 순간마다 무의식적으로 작동하는 방어 기제(완벽주의, 참았다가 한 번에 끊어내기, 조급한 결정 등)를 실제 일상 장면으로 자세히 해부하고, ③ 3문단에서 $periodLabel 중 **이 흐름을 끊고 반등하기 좋은 달(몇 월)과 특히 흔들리기 쉬운 주의 달**을 짚어준 뒤, ④ 4문단에서 당장 오늘부터 패턴을 바꾸는 현실 처방을 구체적으로 제시하세요.';
+          break;
+        case AnalysisCategory.compatibility:
+          final timingHeading = isYearEnd
+              ? '**다가오는 $nextYear년 관계 흐름과 맞춤 소통법**'
+              : '**앞으로의 관계 흐름과 맞춤 소통법**';
+          categoryFocus =
+              '- **[두 사람 궁합 심층 초점]**: 상단 카드에 이미 점수표가 표시되므로 본문 첫머리에 `[궁합 정량 요약...]`을 중복해서 적지 마세요. ① 첫 문단에서 두 사람의 궁합 점수·신호등이 실제 관계에서 무엇을 뜻하는지 명확한 결론부터 제시한 뒤, `**두 사람이 서로에게 끌리는 진짜 이유**`, `**함께할 때 부딪히기 쉬운 현실 갈등 장면**`, `$timingHeading` 같은 자연스러운 소제목과 함께 4문단(전체 1,050~1,400자 내외)으로 충분히 자세하고 생생하게 풀어주세요.';
+          break;
+      }
+
+      final underlineRule =
+          '- **[핵심 밑줄 강조 규칙 — 매우 중요]**: 설명은 이유와 현실 장면까지 충분히 자세하게(전체 1,050~1,400자 내외, 4문단, 각 문단 3~5문장) 풀어쓰되, **각 문단에서 사용자가 가장 이해하기 쉽고 꼭 기억해야 할 핵심 결론 구절 딱 1곳(20~38자 내외)만 `**핵심 밑줄 구절**`로 감싸세요**(앱 화면에서 굵은 글씨 + 골드 밑줄로 렌더링됩니다). 문단 전체에 밑줄을 남발하지 말고, 밑줄 친 문장만 순서대로 읽어도 전체 핵심이 한눈에 들어오게 설계하세요. 하위 체크리스트(`goodPoints`/`goodParts`, `riskPoints`/`riskParts`, `actionItems`)는 본문과 문장이 겹치지 않게 각 2개씩(1문장) 핵심만 정리하세요.';
+
       return (
         hasCustomQuestion: false,
         isShortRequest: false,
         isComparison: false,
         isTechnicalMyeongri: false,
         topTargetHeader: '',
-        directiveBlock: bodyRule,
+        directiveBlock: '$categoryFocus\n$underlineRule',
       );
     }
 
@@ -168,7 +192,7 @@ $pastMonthRule$yearEndRule
 - [핵심 핀포인트 명령]:
   1) 아래 제공되는 사주 8글자·대운·월운 데이터를 처음부터 끝까지 다 설명하려 하지 마세요! 질문과 직접 상관없는 뻔한 성격 칭찬("원래 책임감이 강하고 내면의 기준이 뚜렷한 분이라..." 등 바넘 효과식 서론)은 100% 삭제하세요.
   2) 첫 문장부터 마지막 문단까지 오직 "$q"의 핵심 포인트를 찌르는 데만 집중하고, 애매한 양비론("신중하게 생각해보세요", "여유를 가지세요") 대신 명리적 근거에 기반한 **뚜렷한 판정(최소 7:3의 명확한 방향타)과 구체적 시기(몇 월)·구체적 행동 대사**를 제시하세요.
-  3) 각 문단에서 사용자의 질문 핵심을 찌르는 **가장 중요한 핵심 결론 구절 1~2곳은 반드시 `**핵심 구절**`처럼 별표 두 개(`**`)로 감싸** 화면에서 골드 하이라이트 폰트로 눈에 확 들어오게 만드세요.
+  3) 설명은 단편적인 두세 줄 요약으로 끝내지 말고 '왜 그런지' 심리·현실 상황·시기 근거까지 이해하기 쉽게 자세히 풀어주되, **각 문단마다 가장 중요한 핵심 결론 구절 딱 1곳(20~38자 내외)은 반드시 `**핵심 밑줄 구절**`처럼 별표 두 개(`**`)로 감싸** 화면에서 골드 밑줄 강조로 한눈에 들어오게 만드세요.
 ====================================================================''';
 
     final buffer = StringBuffer();
@@ -182,10 +206,10 @@ $pastMonthRule$yearEndRule
       '   - **양비론(5:5 회피) 금지 & 다가올 구체적 월(Month) 명시**: "장단점이 있으니 신중히 결정하세요"처럼 결정을 미루지 말고, 사주 원국과 월운 합·충을 근거로 어느 쪽이 유리한지 명확히 결론 내리고 이미 지난 달이 아닌 다가올 구체적인 달(예: "${isYearEnd ? "$nextYear년 O월" : "${dt.year}년 O월 또는 $nextYear년 O월"}")을 찍어주세요.',
     );
     buffer.writeln(
-      '   - **시각적 폰트 하이라이트(`**핵심 문장**`) 필수 적용**: 본문(`briefingBody`)의 각 문단마다 질문의 핵심을 찌르는 가장 중요한 문장이나 키워드 구절 1~2곳을 반드시 `**굵은 강조 표시**`로 감싸주세요(앱 화면에서 골드 형광펜 포인트 폰트로 렌더링됩니다).',
+      '   - **핵심 구절 골드 밑줄 강조(`**핵심 문장**`) 필수 적용**: 본문(`briefingBody`)의 각 문단마다 질문의 핵심을 찌르는 가장 중요한 결론 구절 딱 1곳(20~38자 내외)만 `**핵심 밑줄 구절**`로 감싸주세요(앱 화면에서 굵은 글씨 + 골드 밑줄로 렌더링됩니다. 문단 전체에 남발 금지 — 밑줄만 읽어도 결론·이유·시기·행동이 한눈에 파악되어야 합니다).',
     );
     buffer.writeln(
-      '   - **[토큰 초과(502 에러) 방지 및 밀도 압축 규칙]**: 사족이나 같은 말 반복으로 글이 길어져 JSON이 잘리지 않도록, `briefingBody`는 핵심만 날카롭게 찌르는 **3~4개 문단(각 문단 2~3문장, 전체 600~850자 이내)**으로 밀도 있게 압축하고, 하위 리스트(`goodPoints`, `riskPoints`, `actionItems`)는 각각 **핵심 2개씩(각 1문장)**만 간결하게 작성하세요.',
+      '   - **[자세하고 깊이 있는 해설 & 중복 없는 구조]**: 짧은 요약만 던지지 말고 왜 그런 흐름이 나오는지 실제 심리·현실 상황·다가올 월별 타이밍·구체적 행동까지 **4개 문단(각 문단 3~5문장, 전체 1,000~1,450자 내외)**으로 충분히 자세하고 술술 읽히게 설명하세요. 하위 체크리스트(`goodPoints`/`goodParts`, `riskPoints`/`riskParts`, `actionItems`)는 본문을 그대로 베끼지 말고 핵심만 각 **2개씩(각 1문장)** 깔끔하게 정리하세요.',
     );
     buffer.writeln(domainTargetGuide);
 
@@ -489,6 +513,7 @@ ${ps.toDetailedSlotText(gender: partner.partnerGender)}$compatFactSection
       callName: callName,
       partnerName: pName,
       hasPartner: hasPartner,
+      category: category,
       isCompatCategory: false,
     );
 
@@ -520,11 +545,11 @@ ${intent.directiveBlock}
   "jevLock": "하네스 1~4 내부 대조 및 위 questionCorePoint 정밀 타격 검증 완료",
   "appliedKRules": ["K04", "K06", "K09", "K10"],
   "confidenceLevel": "HIGH" | "MEDIUM" | "LOW",
-  "resultTitle": "${intent.hasCustomQuestion ? '사용자 질문의 핵심을 정면으로 찌르는 맞춤형 답변 제목' : '$callName을 위한 다정하고 핵심을 찌르는 제목'}",
-  "keyPoint": "사용자의 질문에 대해 양비론 없이 명확한 방향과 시기(몇 월)를 찍어주는 1문장 직답 결론",
-  "briefingTitle": "${intent.hasCustomQuestion ? '질문 주제에 딱 맞춘 브리핑 제목' : '마스터 심층 브리핑'}",
-  "briefingBody": "뻔한 성격 서론 없이 첫 문장부터 질문의 핵심만 파고드는 본문 전문 (각 문단의 핵심 결론 구절 1~2곳은 반드시 **굵은 별표**로 감싸 강조, \\n\\n 줄바꿈)",
-  "resultSummary": "${intent.isShortRequest ? '' : '상단 요약 (자유 질문일 때는 빈 문자열 \"\"로 두어 본문과 중복 방지)'}",
+  "resultTitle": "${intent.hasCustomQuestion ? '사용자 질문의 핵심 결론을 한눈에 보여주는 직관적 제목' : '$callName의 핵심 흐름을 한눈에 짚는 제목'}",
+  "keyPoint": "양비론 없이 명확한 판정 방향과 핵심 시기(몇 월)를 찍어주는 1~2문장 직답 결론 (가장 결정적인 구절 1곳은 **밑줄 강조**로 감싸기)",
+  "briefingTitle": "${intent.hasCustomQuestion ? '질문 맞춤 심층 풀이' : '마스터 심층 사주 풀이'}",
+  "briefingBody": "이유·심리·현실 장면·구체적 시기까지 이해하기 쉽게 자세히 풀어쓴 4문단 본문 전문 (각 문단마다 가장 중요한 핵심 결론 구절 딱 1곳만 **밑줄 강조**로 감싸기, \\n\\n 줄바꿈)",
+  "resultSummary": "",
   "goodTitle": "${intent.hasCustomQuestion ? '이 질문 상황에서 나에게 유리하게 작용하는 무기' : '유리한 기회 · 강점 요인'}",
   "goodPoints": ${intent.isShortRequest ? '[]' : '["질문과 직결된 유리한 근거·기회 2~3개 (단문 요청이나 불필요 시 [] 빈 배열)"]'},
   "riskTitle": "${intent.hasCustomQuestion ? '이 질문 상황에서 반드시 조심해야 할 함정' : '주의할 리스크 요인'}",
@@ -592,6 +617,7 @@ K08 기준에 따라 억지로 점수를 단정하지 말고, 왜 보류인지 �
       callName: myName,
       partnerName: pName,
       hasPartner: true,
+      category: AnalysisCategory.compatibility,
       isCompatCategory: true,
     );
 
@@ -616,9 +642,10 @@ $factsText
 ${intent.hasCustomQuestion ? '"${userQuestion.trim()}" (★ 사용자가 직접 입력한 최우선 과녁)' : '두 사람의 궁합 점수와 잘 맞는 점, 부딪히는 지점, 그리고 앞으로 관계를 잘 가꾸기 위한 현실 조언을 자세히 알려주세요.'}
 
 [필수 수행 지침 (0절 Track B & K04·K06·K07-R3·K09·K10 강제 게이트)]
-1. **궁합 암산 금지 및 질문 직답 최우선**:
-   - ${intent.hasCustomQuestion ? '사용자가 구체적 질문을 던졌으므로, `briefingBody` 첫 문단에서 곧바로 사용자의 질문("${userQuestion.trim()}")에 대한 가장 명확한 직답 결론(`**핵심 직답**`)부터 제시하세요.' : '`briefingBody` 맨 첫머리에 위 `[궁합 정량 요약: 총점 ${comp.compatibilityScore}점 ...]` 블록을 단 1점의 변경도 없이 먼저 제시하세요.'}
-2. **사용자 질문 맞춤형 입체 해설 (고정 소제목 틀 강제 금지)**:
+1. **궁합 암산 금지 및 중복 요약표 생략·질문 직답 최우선**:
+   - 위 K07-R3 총점(${comp.compatibilityScore}점)과 항목별 점수는 이미 화면 상단 1·2단 카드에 정확히 표시되므로, `briefingBody` 안에 `[궁합 정량 요약: ...]` 점수표를 다시 복사해 넣지 마세요(단 1점의 변경이나 임의 암산도 절대 금지).
+   - ${intent.hasCustomQuestion ? '`briefingBody` 첫 문장부터 곧바로 사용자의 질문("${userQuestion.trim()}")에 대한 가장 명확한 직답 결론(`**핵심 밑줄 결론**`)부터 제시하고 이유를 자세히 풀어주세요.' : '`briefingBody` 첫 문장부터 두 사람의 관계가 실제로 어떤 결인지 가장 핵심적인 결론(`**핵심 밑줄 결론**`)부터 제시하고 구체적인 연애·생활 장면으로 자세히 풀어주세요.'}
+2. **사용자 질문 맞춤형 입체 해설 (핵심 구절 밑줄 강조)**:
 ${intent.directiveBlock}
 3. **하네스 4 종료 태그**:
    - `auditFooter`에는 반드시 `[적용 기준: K04, K06, K07-R3, K08, K09, K10 | 확신도: ${isCompatHighConf ? 'HIGH(높음)' : 'MEDIUM(보통)'}]` 형식으로 표기하세요.
@@ -631,15 +658,15 @@ ${intent.directiveBlock}
   "jevLock": "하네스 1~4 검산 요약 (사용자 질문 직답 확인, K07-R3 총점 ${comp.compatibilityScore}점 수식 일치 확인)",
   "appliedKRules": ["K04", "K06", "K07-R3", "K08", "K09", "K10"],
   "confidenceLevel": "${isCompatHighConf ? 'HIGH' : 'MEDIUM'}",
-  "briefingTitle": "${intent.hasCustomQuestion ? '질문 주제에 딱 맞춘 궁합 브리핑 제목' : '마스터 궁합 브리핑'}",
-  "briefingBody": "사용자 질문에 100% 맞춰 답하는 다정하고 깊이 있는 궁합 브리핑 전문 (각 문단의 핵심 결론 구절 1~2곳은 반드시 **굵은 별표**로 감싸 강조, \\n\\n 줄바꿈 포함)",
-  "goodTitle": "${intent.hasCustomQuestion ? '이 질문 상황에서 두 사람에게 유리한 시너지' : '잘 맞는 시너지 요인'}",
-  "goodParts": ${intent.isShortRequest ? '[]' : '["질문 맥락과 직결된 두 사람의 강점·시너지 포인트 2~3개"]'},
-  "riskTitle": "${intent.hasCustomQuestion ? '이 질문 상황에서 조심해야 할 마찰 요인' : '조심할 마찰 요인'}",
-  "riskParts": ${intent.isShortRequest ? '[]' : '["질문 맥락과 직결된 주의점·갈등 포인트 2~3개"]'},
-  "finalJudgment": "사용자의 질문에 대해 양비론 없이 명확한 방향과 타이밍을 찍어주는 핵심 결론 (1~2문장)",
-  "actionTitle": "${intent.hasCustomQuestion ? '지금 당장 실천할 맞춤 행동·대화 전략' : '지금 바로 해볼 현실 전략'}",
-  "actionItems": ${intent.isShortRequest ? '[]' : '["질문 해결을 위해 두 사람이 당장 실천할 구체적 행동 2~3개"]'},
+  "briefingTitle": "${intent.hasCustomQuestion ? '질문 맞춤 심층 궁합 풀이' : '두 사람 심층 궁합 풀이'}",
+  "briefingBody": "두 사람의 끌림·갈등 장면·시기 흐름·대화 해법을 이해하기 쉽게 자세히 풀어쓴 4문단 전문 (각 문단마다 가장 중요한 핵심 결론 구절 딱 1곳만 **밑줄 강조**로 감싸기, \\n\\n 줄바꿈 포함)",
+  "goodTitle": "${intent.hasCustomQuestion ? '이 질문 상황에서 두 사람에게 유리한 시너지' : '잘 맞는 시너지 포인트'}",
+  "goodParts": ${intent.isShortRequest ? '[]' : '["질문 맥락과 직결된 두 사람의 강점·시너지 포인트 2개"]'},
+  "riskTitle": "${intent.hasCustomQuestion ? '이 질문 상황에서 조심해야 할 마찰 요인' : '조심할 마찰 포인트'}",
+  "riskParts": ${intent.isShortRequest ? '[]' : '["질문 맥락과 직결된 주의점·갈등 포인트 2개"]'},
+  "finalJudgment": "양비론 없이 두 사람 관계의 핵심 방향과 타이밍을 찍어주는 1~2문장 결론 (가장 결정적인 구절 1곳은 **밑줄 강조**로 감싸기)",
+  "actionTitle": "${intent.hasCustomQuestion ? '지금 당장 실천할 맞춤 행동·대화 전략' : '지금 바로 해볼 현실 대화·행동'}",
+  "actionItems": ${intent.isShortRequest ? '[]' : '["두 사람이 당장 실천할 구체적 대화·행동 전략 2개"]'},
   "auditFooter": "[적용 기준: K04, K06, K07-R3, K08, K09, K10 | 확신도: ${isCompatHighConf ? 'HIGH(높음)' : 'MEDIUM(보통)'}]",
   "holdReason": null
 }
@@ -709,7 +736,7 @@ $historyText
 응답 JSON 스키마 (순수 JSON만 출력):
 {
   "jevLock": "꼬리 질문에 대한 K01~K10 대조 및 하네스 1~4 검증 1줄 요약",
-  "answer": "사용자 꼬리 질문에 대한 다정하고 명확한 맞춤형 답변 본문 (\\n\\n 문단 줄바꿈 활용)",
+  "answer": "사용자 꼬리 질문에 대한 다정하고 명확한 맞춤형 답변 본문 (가장 중요한 핵심 결론 구절 1~2곳은 **밑줄 강조**로 감싸고, \\n\\n 문단 줄바꿈 활용)",
   "auditFooter": "[적용 기준: K04, K09... | 확신도: HIGH(높음)]"
 }
 ''';

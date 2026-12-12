@@ -207,6 +207,22 @@ void main() {
     expect(prompt.contains('0순위 절대 타겟 과녁'), true);
     expect(prompt.contains('이직·직장 도메인 급소 조준'), true);
     expect(prompt.contains('questionCorePoint'), true);
+    expect(prompt.contains('골드 밑줄'), true);
+
+    // 질문 없이 카테고리만 선택했을 때도 카테고리별 맞춤 초점 및 밑줄 강조 규칙이 작동하는지 검증
+    final patternPrompt = PromptBuilder.buildGeneral(
+      user: user,
+      category: AnalysisCategory.pattern,
+      userQuestion: '',
+    );
+    expect(patternPrompt.contains('반복되는 문제·심리 악순환 핵심 초점'), true);
+    expect(patternPrompt.contains('핵심 밑줄 강조 규칙'), true);
+
+    // 결과 화면 2단 타이밍 스냅샷 정량 산출 검증
+    final snap = user.toSaju().buildTimingSnapshot(now: DateTime(2026, 12, 13));
+    expect(snap.coreWeaponLabel.isNotEmpty, true);
+    expect(snap.missingAreaLabel.isNotEmpty, true);
+    expect(snap.goodMonths.isNotEmpty, true);
 
     final mockRes = MockData.general(
       user: user,

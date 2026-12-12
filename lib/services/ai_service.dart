@@ -184,7 +184,8 @@ class AiService {
     );
   }
 
-  /// 본문(briefingBody) 내 AI가 타이핑한 [궁합 정량 요약...] 문단을 코드 확정 블록으로 교체/삽입
+  /// 본문(briefingBody) 내 AI가 임의 점수로 타이핑한 [궁합 정량 요약...] 문단을 정제하여
+  /// 상단 1·2단 점수 카드와의 중복 노출 및 점수 환각을 원천 차단한다.
   static String _enforceK07SummaryBlockInBriefing(
     String body,
     CompatComputation comp, {
@@ -194,30 +195,13 @@ class AiService {
     final paras = body
         .split(RegExp(r'\n\s*\n'))
         .map((p) => p.trim())
-        .where((p) => p.isNotEmpty)
+        .where((p) => p.isNotEmpty && !p.startsWith('[궁합 정량 요약'))
         .toList();
 
     if (paras.isEmpty) {
-      return canonicalBlock;
+      return hasCustomQuestion ? body.trim() : canonicalBlock;
     }
-    // 이미 [궁합 정량 요약 블록이 들어 있다면 해당 문단을 코드 확정본으로 교체
-    final existingIdx =
-        paras.indexWhere((p) => p.startsWith('[궁합 정량 요약'));
-    if (existingIdx != -1) {
-      if (hasCustomQuestion && existingIdx == 0 && paras.length > 1) {
-        // 자유 질문일 때는 첫 번째 직답 문단이 먼저 나오고 그 뒤에 정량 요약이 오도록 순서 조정
-        paras.removeAt(0);
-        return '${paras.first}\n\n$canonicalBlock${paras.length > 1 ? "\n\n${paras.sublist(1).join('\n\n')}" : ""}';
-      }
-      paras[existingIdx] = canonicalBlock;
-      return paras.join('\n\n');
-    }
-    if (hasCustomQuestion) {
-      // 자유 질문일 때는 상단 카드(_scoreCard, _detailScoresCard)에 이미 점수표가 있으므로
-      // 본문은 곧바로 질문 직답으로 시작하게 유지
-      return paras.join('\n\n');
-    }
-    return '$canonicalBlock\n\n${paras.join('\n\n')}';
+    return paras.join('\n\n');
   }
 
   /// 꼬리 질문(후속 대화) 답변 생성 + JEV 코드 사후 검증
