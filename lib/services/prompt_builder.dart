@@ -631,7 +631,7 @@ ${intent.directiveBlock}
   "jevLock": "하네스 1~4 검산 요약 (사용자 질문 직답 확인, K07-R3 총점 ${comp.compatibilityScore}점 수식 일치 확인)",
   "appliedKRules": ["K04", "K06", "K07-R3", "K08", "K09", "K10"],
   "confidenceLevel": "${isCompatHighConf ? 'HIGH' : 'MEDIUM'}",
-  "briefingTitle": "${intent.hasCustomQuestion ? '질문 주제에 딱 맞춘 궁합 브리핑 제목' : '마스터 궁합 브리핑 (K07-R3 · K09)'}",
+  "briefingTitle": "${intent.hasCustomQuestion ? '질문 주제에 딱 맞춘 궁합 브리핑 제목' : '마스터 궁합 브리핑'}",
   "briefingBody": "사용자 질문에 100% 맞춰 답하는 다정하고 깊이 있는 궁합 브리핑 전문 (각 문단의 핵심 결론 구절 1~2곳은 반드시 **굵은 별표**로 감싸 강조, \\n\\n 줄바꿈 포함)",
   "goodTitle": "${intent.hasCustomQuestion ? '이 질문 상황에서 두 사람에게 유리한 시너지' : '잘 맞는 시너지 요인'}",
   "goodParts": ${intent.isShortRequest ? '[]' : '["질문 맥락과 직결된 두 사람의 강점·시너지 포인트 2~3개"]'},

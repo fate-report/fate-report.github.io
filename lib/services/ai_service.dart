@@ -149,7 +149,7 @@ class AiService {
       maxScores: comp.maxScores,
       itemFormulas: comp.itemFormulas,
       briefingTitle: JevHarnessValidator.sanitizeText(
-        (json['briefingTitle'] ?? '마스터 궁합 브리핑 (K07-R3 · K09)').toString(),
+        (json['briefingTitle'] ?? '마스터 궁합 브리핑').toString(),
       ),
       briefingBody: lockedBody,
       goodTitle: JevHarnessValidator.sanitizeText(

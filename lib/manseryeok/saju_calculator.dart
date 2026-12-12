@@ -356,11 +356,11 @@ class SajuCalculator {
         } else if (isLeapReq) {
           final leapM = LunarConverter.leapMonthOfYear(year);
           warnings.add(
-            '[K08 음력 윤달 주의] $year년에는 윤$month월이 없어(${leapM != null ? "윤$leapM월만 존재" : "윤달 없는 해"}), 음력 $year년 $month월 $effLunarDay일 평달 기준(양력 $sYear년 $sMonth월 $sDay일)으로 변환했습니다.',
+            '[음력 윤달 주의] $year년에는 윤$month월이 없어(${leapM != null ? "윤$leapM월만 존재" : "윤달 없는 해"}), 음력 $year년 $month월 $effLunarDay일 평달 기준(양력 $sYear년 $sMonth월 $sDay일)으로 변환했습니다.',
           );
         } else if (conv.hasLeapMonthInSameMonth) {
           warnings.add(
-            '[K08 음력·윤달 경계 확인] 음력 $year년 $month월 $effLunarDay일 → 양력 $sYear년 $sMonth월 $sDay일(평달 기준)로 변환했습니다. $year년은 윤$month월이 존재하는 해이므로 윤달 출생이시라면 STEP 1에서 [음력(윤달)]을 선택해 주세요.',
+            '[음력·윤달 경계 확인] 음력 $year년 $month월 $effLunarDay일 → 양력 $sYear년 $sMonth월 $sDay일(평달 기준)로 변환했습니다. $year년은 윤$month월이 존재하는 해이므로 윤달 출생이시라면 STEP 1에서 [음력(윤달)]을 선택해 주세요.',
           );
         } else {
           warnings.add(
@@ -369,7 +369,7 @@ class SajuCalculator {
         }
       } else {
         warnings.add(
-          '[K08 음력 입력 주의] 음력 변환 범위(1920~2035년) 밖의 날짜입니다. STEP 2에서 만세력 글자를 직접 확인·수정해 주세요.',
+          '[음력 입력 주의] 음력 변환 범위(1920~2035년) 밖의 날짜입니다. STEP 2에서 만세력 글자를 직접 확인·수정해 주세요.',
         );
       }
     }
@@ -398,7 +398,7 @@ class SajuCalculator {
 
     if (!hourUnknown && isDst(rawDt)) {
       warnings.add(
-        '[K05 서머타임(DST) 자동 보정] 대한민국 서머타임 시행 기간 출생으로 1시간을 차감하여 계산했습니다.',
+        '[서머타임 1시간 자동 보정] 대한민국 서머타임 시행 기간 출생으로 1시간을 차감하여 계산했습니다.',
       );
     }
     if (!hourUnknown) {
@@ -434,7 +434,7 @@ class SajuCalculator {
       latestShiftMinutes: latestShift,
     );
     if (termWarn != null) {
-      warnings.add('[K05/K08 절기 경계] $termWarn');
+      warnings.add('[절기 경계] $termWarn');
     }
 
     // 2) 일주(日柱) 및 자정/자시(23:00~01:00) 경계 정합성 처리
@@ -533,7 +533,7 @@ class SajuCalculator {
         final sameDayHourPillar =
             _hourStem(dayStem, corrHourBrIdx) + hourBranchStr;
         warnings.add(
-          '[K05/K08 야자시·정자시 경계] 밤 23시~24시 자시 출생입니다. 야자시 기준(${dayStem + dayBranch}일 $yajaHourPillar시)으로 계산되었으며, 정자시(23시 일주 변경) 기준으로는 [${nextDayPillar}일 $yajaHourPillar시], 당일 시두법 기준으로는 [${dayStem + dayBranch}일 $sameDayHourPillar시]가 됩니다. 사용하시는 만세력 기준에 맞춰 STEP 2에서 직접 수정할 수 있습니다.',
+          '[야자시·정자시 경계] 밤 23시~24시 자시 출생입니다. 야자시 기준(${dayStem + dayBranch}일 $yajaHourPillar시)으로 계산되었으며, 정자시(23시 일주 변경) 기준으로는 [${nextDayPillar}일 $yajaHourPillar시], 당일 시두법 기준으로는 [${dayStem + dayBranch}일 $sameDayHourPillar시]가 됩니다. 사용하시는 만세력 기준에 맞춰 STEP 2에서 직접 수정할 수 있습니다.',
         );
       } else {
         hourStem = _hourStem(dayStem, corrHourBrIdx);
@@ -541,11 +541,11 @@ class SajuCalculator {
           final hh = solarDt.hour.toString().padLeft(2, '0');
           final mm = solarDt.minute.toString().padLeft(2, '0');
           warnings.add(
-            '[K05/K08 자정 경계(+보정)] 진태양시 보정 후 자정을 넘어 다음날(${solarDt.month}월 ${solarDt.day}일 $hh:$mm) 조자시(${dayStem + dayBranch}일 ${hourStem + hourBranchStr}시)로 확정되었습니다.',
+            '[자정 경계(+보정)] 진태양시 보정 후 자정을 넘어 다음날(${solarDt.month}월 ${solarDt.day}일 $hh:$mm) 조자시(${dayStem + dayBranch}일 ${hourStem + hourBranchStr}시)로 확정되었습니다.',
           );
         } else if (dstDt.hour == 0 && solarDt.hour == 23) {
           warnings.add(
-            '[K05/K08 조자시(00:00~00:31) 확인] 자정(00:00) 이후 출생으로 진태양시 보정 후에도 당일 조자시(${dayStem + dayBranch}일 ${hourStem + hourBranchStr}시)로 확정되었습니다.',
+            '[조자시(00:00~00:31) 확인] 자정(00:00) 이후 출생으로 진태양시 보정 후에도 당일 조자시(${dayStem + dayBranch}일 ${hourStem + hourBranchStr}시)로 확정되었습니다.',
           );
         }
       }
@@ -560,7 +560,7 @@ class SajuCalculator {
         final corrPillar = hourStem + hourBranchStr;
         final shiftMin = solarDt.difference(dstDt).inMinutes.abs();
         warnings.add(
-          '[K05 시지 경계] 출생시각이 시지 경계 $shiftMin분 이내여서 표준시($rawPillar시)와 진태양시 보정($corrPillar시) 간 시주가 다릅니다.',
+          '[시지 경계] 출생시각이 시지 경계 $shiftMin분 이내여서 표준시($rawPillar시)와 진태양시 보정($corrPillar시) 간 시주가 다릅니다.',
         );
       }
     }
@@ -659,7 +659,7 @@ class SajuCalculator {
         : '';
 
     final manualWarnings = <String>[
-      '[K04 수동 확정 완료] 사용자가 직접 확인·수정한 명식(K04 최우선 기준)으로 고정되었습니다.',
+      '[직접 수정 완료] 입력하신 사주 글자를 최우선 기준으로 적용했습니다.',
     ];
 
     // K02(월두법) 및 K01(시두법) 간지 조합 정합성 참고 안내
@@ -669,7 +669,7 @@ class SajuCalculator {
         final expectedMStem = _monthStem(yp[0], mBrIdx);
         if (expectedMStem != mp[0]) {
           manualWarnings.add(
-            '[K02 월두법 참고] 입력하신 년간(${yp[0]}) 기준 ${mp[1]}월의 표준 월주는 "$expectedMStem${mp[1]}"이나, 사용자 수동 확정값("$mp")을 우선 적용합니다.',
+            '[월주 참고] 입력하신 년간(${yp[0]}) 기준 ${mp[1]}월의 표준 월주는 "$expectedMStem${mp[1]}"이나, 사용자 수동 확정값("$mp")을 우선 적용합니다.',
           );
         }
       }
@@ -687,12 +687,12 @@ class SajuCalculator {
           final expectedNightStem = _hourStem(nextDayStem, 0);
           if (hp[0] != expectedHStem && hp[0] != expectedNightStem) {
             manualWarnings.add(
-              '[K01 시두법 참고] 입력하신 일간(${dp[0]}) 기준 자시(子時)의 표준 시주는 조자시 "$expectedHStem자" 또는 야자시 "$expectedNightStem자"이나, 사용자 수동 확정값("$hp")을 우선 적용합니다.',
+              '[시주 참고] 입력하신 일간(${dp[0]}) 기준 자시(子時)의 표준 시주는 조자시 "$expectedHStem자" 또는 야자시 "$expectedNightStem자"이나, 사용자 수동 확정값("$hp")을 우선 적용합니다.',
             );
           }
         } else if (expectedHStem != hp[0]) {
           manualWarnings.add(
-            '[K01 시두법 참고] 입력하신 일간(${dp[0]}) 기준 ${hp[1]}시의 표준 시주는 "$expectedHStem${hp[1]}"이나, 사용자 수동 확정값("$hp")을 우선 적용합니다.',
+            '[시주 참고] 입력하신 일간(${dp[0]}) 기준 ${hp[1]}시의 표준 시주는 "$expectedHStem${hp[1]}"이나, 사용자 수동 확정값("$hp")을 우선 적용합니다.',
           );
         }
       }

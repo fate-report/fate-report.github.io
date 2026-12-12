@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// 디자인 시스템 v2 - 프리미엄 에디토리얼(캔바) 스타일.
 /// 밝은 크림/아이보리 베이스 + 딥 네이비/플럼 + 절제된 금색.
@@ -89,9 +88,28 @@ class AppShadows {
 }
 
 class AppTheme {
+  /// 웹 index.html의 CSS 서브셋(display=swap) + 시스템 한글 글꼴 폴백으로 첫 화면 지연 없이 즉시 렌더링
+  static const String _sansFamily = 'Noto Sans KR';
+  static const List<String> _sansFallback = [
+    'Apple SD Gothic Neo',
+    'Malgun Gothic',
+    '맑은 고딕',
+    'sans-serif',
+  ];
+  static const String _serifFamily = 'Noto Serif KR';
+  static const List<String> _serifFallback = [
+    'AppleMyungjo',
+    'Batang',
+    '바탕',
+    'serif',
+  ];
+
   static ThemeData get light {
     final base = ThemeData.light(useMaterial3: true);
-    final textTheme = GoogleFonts.notoSansKrTextTheme(base.textTheme);
+    final textTheme = base.textTheme.apply(
+      fontFamily: _sansFamily,
+      fontFamilyFallback: _sansFallback,
+    );
 
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.background,
@@ -115,9 +133,9 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.notoSerifKr(
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
+        titleTextStyle: serif(
+          size: 17,
+          weight: FontWeight.w600,
           color: AppColors.primary,
           letterSpacing: 1,
         ),
@@ -130,13 +148,17 @@ class AppTheme {
     double size = 20,
     FontWeight weight = FontWeight.w700,
     Color? color,
+    Color? backgroundColor,
     double height = 1.4,
     double letterSpacing = 0,
   }) =>
-      GoogleFonts.notoSerifKr(
+      TextStyle(
+        fontFamily: _serifFamily,
+        fontFamilyFallback: _serifFallback,
         fontSize: size,
         fontWeight: weight,
         color: color ?? AppColors.primary,
+        backgroundColor: backgroundColor,
         height: height,
         letterSpacing: letterSpacing,
       );
@@ -145,13 +167,17 @@ class AppTheme {
     double size = 15,
     FontWeight weight = FontWeight.w400,
     Color? color,
+    Color? backgroundColor,
     double height = 1.6,
     double letterSpacing = 0,
   }) =>
-      GoogleFonts.notoSansKr(
+      TextStyle(
+        fontFamily: _sansFamily,
+        fontFamilyFallback: _sansFallback,
         fontSize: size,
         fontWeight: weight,
         color: color ?? AppColors.ink70,
+        backgroundColor: backgroundColor,
         height: height,
         letterSpacing: letterSpacing,
       );

@@ -426,7 +426,7 @@ class CompatResult {
     required this.detailedScores,
     required this.maxScores,
     this.itemFormulas = const {},
-    this.briefingTitle = '마스터 궁합 브리핑 (K07-R3 · K09)',
+    this.briefingTitle = '마스터 궁합 브리핑',
     this.briefingBody = '',
     this.goodTitle = '잘 맞는 시너지 요인',
     required this.goodParts,

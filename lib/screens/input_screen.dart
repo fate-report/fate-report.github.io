@@ -243,28 +243,33 @@ class _InputScreenState extends State<InputScreen> {
     }
   }
 
-  bool get _canProceed {
-    if (_step == 0) {
-      final meTimeOk =
-          _user.birthTimeUnknown || _parseTime(_user.birthTime) != null;
-      final meOk = _user.birthDate != null &&
-          _user.gender.isNotEmpty &&
-          meTimeOk &&
-          !_hasInvalidTimeInput(_user.birthTime, _user.birthTimeUnknown);
-      final pTimeOk = _partner.partnerBirthTimeUnknown ||
-          _parseTime(_partner.partnerBirthTime) != null;
-      final pOk = !_effectiveNeedsPartner ||
-          (_partner.partnerBirthDate != null &&
-              _partner.partnerGender.isNotEmpty &&
-              pTimeOk &&
-              !_hasInvalidTimeInput(
-                _partner.partnerBirthTime,
-                _partner.partnerBirthTimeUnknown,
-              ));
-      return meOk && pOk;
+  String? get _missingStep0Reason {
+    if (_user.gender.isEmpty) return '나의 성별을 골라 주세요';
+    if (_user.birthDate == null) return '나의 생년월일을 골라 주세요';
+    if (_hasInvalidTimeInput(_user.birthTime, _user.birthTimeUnknown)) {
+      return '나의 출생시간을 다시 선택해 주세요';
     }
-    return true;
+    if (!_user.birthTimeUnknown && _parseTime(_user.birthTime) == null) {
+      return '나의 출생시간을 고르거나 모름을 체크해 주세요';
+    }
+    if (_effectiveNeedsPartner) {
+      if (_partner.partnerGender.isEmpty) return '상대의 성별을 골라 주세요';
+      if (_partner.partnerBirthDate == null) return '상대의 생년월일을 골라 주세요';
+      if (_hasInvalidTimeInput(
+        _partner.partnerBirthTime,
+        _partner.partnerBirthTimeUnknown,
+      )) {
+        return '상대의 출생시간을 다시 선택해 주세요';
+      }
+      if (!_partner.partnerBirthTimeUnknown &&
+          _parseTime(_partner.partnerBirthTime) == null) {
+        return '상대의 출생시간을 고르거나 모름을 체크해 주세요';
+      }
+    }
+    return null;
   }
+
+  bool get _canProceed => _step == 0 ? _missingStep0Reason == null : true;
 
   @override
   Widget build(BuildContext context) {
@@ -326,12 +331,24 @@ class _InputScreenState extends State<InputScreen> {
                     padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
                     child: _step == 0
                         ? Opacity(
-                            opacity: _canProceed ? 1.0 : 0.45,
+                            opacity: _canProceed ? 1.0 : 0.65,
                             child: GradientButton(
-                              label: '명식 계산하기',
-                              icon: Icons.auto_awesome,
+                              label: _missingStep0Reason ?? '명식 계산하기',
+                              icon: _canProceed
+                                  ? Icons.auto_awesome
+                                  : Icons.info_outline,
                               gold: false,
-                              onPressed: _canProceed ? _next : null,
+                              onPressed: _canProceed
+                                  ? _next
+                                  : () {
+                                      final msg = _missingStep0Reason;
+                                      if (msg == null) return;
+                                      ScaffoldMessenger.of(context)
+                                        ..hideCurrentSnackBar()
+                                        ..showSnackBar(
+                                          SnackBar(content: Text('먼저 $msg.')),
+                                        );
+                                    },
                             ),
                           )
                         : Row(
@@ -1686,7 +1703,7 @@ class _StepConfirm extends StatelessWidget {
                 },
           onEdit: () => _showEditDialog(
             context: context,
-            label: '나의 명식 직접 수정 (K04 확정)',
+            label: '나의 명식 직접 수정',
             initialY: user.yearPillar ?? '',
             initialM: user.monthPillar ?? '',
             initialD: user.dayPillar ?? '',
@@ -1745,7 +1762,7 @@ class _StepConfirm extends StatelessWidget {
                   },
             onEdit: () => _showEditDialog(
               context: context,
-              label: '상대 명식 직접 수정 (K04 확정)',
+              label: '상대 명식 직접 수정',
               initialY: partner!.partnerYearPillar ?? '',
               initialM: partner!.partnerMonthPillar ?? '',
               initialD: partner!.partnerDayPillar ?? '',
@@ -1874,7 +1891,7 @@ class _StepConfirm extends StatelessWidget {
                 onSave(y, m, d, h);
                 Navigator.of(ctx).pop();
               },
-              child: const Text('K04 확정 저장'),
+              child: const Text('수정 내용 저장'),
             ),
           ],
         ),

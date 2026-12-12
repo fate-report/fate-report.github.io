@@ -2,7 +2,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../content/copy.dart';
 import '../theme/app_theme.dart';
@@ -275,9 +274,9 @@ class _ResultScreenState extends State<ResultScreen> {
               ),
               child: Text(
                 'Q. 나의 질문',
-                style: GoogleFonts.notoSansKr(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                style: AppTheme.sans(
+                  size: 12,
+                  weight: FontWeight.w700,
                   color: AppColors.accent,
                 ),
               ),
@@ -285,9 +284,9 @@ class _ResultScreenState extends State<ResultScreen> {
             const SizedBox(height: 10),
             Text(
               '“$q”',
-              style: GoogleFonts.notoSerifKr(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w700,
+              style: AppTheme.serif(
+                size: 16.5,
+                weight: FontWeight.w700,
                 color: AppColors.primary,
                 height: 1.48,
               ),
@@ -306,9 +305,9 @@ class _ResultScreenState extends State<ResultScreen> {
                   children: [
                     Text(
                       'A.',
-                      style: GoogleFonts.notoSerifKr(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
+                      style: AppTheme.serif(
+                        size: 15.5,
+                        weight: FontWeight.w700,
                         color: AppColors.accent,
                       ),
                     ),
@@ -316,9 +315,9 @@ class _ResultScreenState extends State<ResultScreen> {
                     Expanded(
                       child: Text(
                         ans,
-                        style: GoogleFonts.notoSerifKr(
-                          fontSize: 14.8,
-                          fontWeight: FontWeight.w700,
+                        style: AppTheme.serif(
+                          size: 14.8,
+                          weight: FontWeight.w700,
                           color: AppColors.primary,
                           height: 1.48,
                         ),
@@ -394,7 +393,7 @@ class _ResultScreenState extends State<ResultScreen> {
           _userQuestionBanner(),
           _holdCard(r.holdReason ?? '판정 보류'),
           const SizedBox(height: 12),
-          _keyResultCard('판정 보류 (K08)', '지금은 점수를 확정하지 않았습니다', r.finalJudgment),
+          _keyResultCard('판정 보류', '지금은 점수를 확정하지 않았습니다', r.finalJudgment),
           const SizedBox(height: 12),
           if (r.briefingBody.isNotEmpty) ...[
             _masterBriefingCard('판정 보류 안내', r.briefingBody),
@@ -421,7 +420,7 @@ class _ResultScreenState extends State<ResultScreen> {
           _masterBriefingCard(
             r.briefingTitle.isNotEmpty
                 ? r.briefingTitle
-                : '마스터 궁합 브리핑 (K07-R3 · K09)',
+                : '마스터 궁합 브리핑',
             r.briefingBody,
           ),
           const SizedBox(height: 12),
@@ -482,9 +481,9 @@ class _ResultScreenState extends State<ResultScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(_stripBoldMarkers(headerTitle),
-                    style: GoogleFonts.notoSerifKr(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w700,
+                    style: AppTheme.serif(
+                      size: 16.5,
+                      weight: FontWeight.w700,
                       color: AppColors.primary,
                     )),
               ),
@@ -510,22 +509,22 @@ class _ResultScreenState extends State<ResultScreen> {
     bool isLead = false,
   }) {
     final baseStyle = isLead
-        ? GoogleFonts.notoSerifKr(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w600,
+        ? AppTheme.serif(
+            size: 15.5,
+            weight: FontWeight.w600,
             color: AppColors.primary,
             height: 1.62,
           )
-        : GoogleFonts.notoSansKr(
-            fontSize: fontSize,
-            fontWeight: FontWeight.w400,
+        : AppTheme.sans(
+            size: fontSize,
+            weight: FontWeight.w400,
             color: AppColors.primary,
             height: 1.65,
           );
 
-    final highlightStyle = GoogleFonts.notoSerifKr(
-      fontSize: isLead ? 15.8 : fontSize + 0.3,
-      fontWeight: FontWeight.w700,
+    final highlightStyle = AppTheme.serif(
+      size: isLead ? 15.8 : fontSize + 0.3,
+      weight: FontWeight.w700,
       color: AppColors.primary,
       backgroundColor: AppColors.gold.withValues(alpha: 0.22),
       height: 1.62,
@@ -575,9 +574,9 @@ class _ResultScreenState extends State<ResultScreen> {
         ),
         child: Text(
           _stripBoldMarkers(para),
-          style: GoogleFonts.notoSansKr(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
+          style: AppTheme.sans(
+            size: 13,
+            weight: FontWeight.w600,
             color: AppColors.primary,
             height: 1.55,
           ),
@@ -605,9 +604,9 @@ class _ResultScreenState extends State<ResultScreen> {
             padding: const EdgeInsets.only(top: 4, bottom: 6),
             child: Text(
               cleanTitle,
-              style: GoogleFonts.notoSerifKr(
-                fontSize: 15.8,
-                fontWeight: FontWeight.w700,
+              style: AppTheme.serif(
+                size: 15.8,
+                weight: FontWeight.w700,
                 color: AppColors.accent,
                 height: 1.42,
               ),
@@ -640,7 +639,29 @@ class _ResultScreenState extends State<ResultScreen> {
     return contentColumn;
   }
 
-  /// 하네스 4 종료 태그 배지 ([적용 기준: K04, K09... | 확신도: HIGH])
+  String _friendlyAuditLabel(ConfidenceStatus s) {
+    switch (s) {
+      case ConfidenceStatus.ok:
+        return '출생시간 포함 정밀 분석 · 신뢰도 높음';
+      case ConfidenceStatus.partial:
+        return '출생시간 미상 또는 경계 구간 포함 · 참고용 분석';
+      case ConfidenceStatus.hold:
+        return '핵심 정보 부족 · 판정 보류';
+    }
+  }
+
+  String _friendlyFollowUpFooter(String raw) {
+    final up = raw.toUpperCase();
+    if (up.contains('LOW') || up.contains('낮음')) {
+      return '참고용 답변 · 정보 보완 권장';
+    }
+    if (up.contains('MEDIUM') || up.contains('보통')) {
+      return '명식 기준 답변 · 참고용';
+    }
+    return '명식 기준 정밀 답변';
+  }
+
+  /// 분석 신뢰도 안내 배지 (일반 이용자용 쉬운 문구로 표시)
   Widget _auditFooterCard(String footerText, ConfidenceStatus s) {
     late Color bg;
     late Color iconColor;
@@ -676,10 +697,10 @@ class _ResultScreenState extends State<ResultScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              footerText,
-              style: GoogleFonts.notoSansKr(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+              _friendlyAuditLabel(s),
+              style: AppTheme.sans(
+                size: 13,
+                weight: FontWeight.w600,
                 color: AppColors.primary,
                 height: 1.35,
               ),
@@ -725,9 +746,9 @@ class _ResultScreenState extends State<ResultScreen> {
               const SizedBox(width: 8),
               Text(
                 '이어서 물어보기 (꼬리 질문)',
-                style: GoogleFonts.notoSerifKr(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w700,
+                style: AppTheme.serif(
+                  size: 16.5,
+                  weight: FontWeight.w700,
                   color: AppColors.primary,
                 ),
               ),
@@ -735,7 +756,7 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            '확정된 명식(K04)을 바탕으로 앞선 설명 반복 없이 궁금한 점만 콕 집어 이어 답해드려요.',
+            '확인된 명식을 바탕으로 앞선 설명 반복 없이 궁금한 점만 콕 집어 이어 답해드려요.',
             style: AppTheme.sans(size: 12.5, color: AppColors.mutedForeground),
           ),
           const SizedBox(height: 14),
@@ -793,9 +814,9 @@ class _ResultScreenState extends State<ResultScreen> {
                         isUser
                             ? Text(
                                 turn.text,
-                                style: GoogleFonts.notoSansKr(
-                                  fontSize: 13.8,
-                                  fontWeight: FontWeight.w600,
+                                style: AppTheme.sans(
+                                  size: 13.8,
+                                  weight: FontWeight.w600,
                                   color: AppColors.primary,
                                   height: 1.55,
                                 ),
@@ -821,10 +842,10 @@ class _ResultScreenState extends State<ResultScreen> {
                             turn.auditFooter!.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           Text(
-                            turn.auditFooter!,
-                            style: GoogleFonts.notoSansKr(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                            _friendlyFollowUpFooter(turn.auditFooter!),
+                            style: AppTheme.sans(
+                              size: 11,
+                              weight: FontWeight.w600,
                               color: AppColors.accent,
                             ),
                           ),
@@ -846,7 +867,7 @@ class _ResultScreenState extends State<ResultScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 const SizedBox(width: 10),
-                Text('마스터 엔진이 K01~K10 기준으로 답변을 정리하고 있어요...',
+                Text('사주 명식을 바탕으로 답변을 정리하고 있어요...',
                     style: AppTheme.sans(
                         size: 12, color: AppColors.mutedForeground)),
               ],
@@ -901,18 +922,18 @@ class _ResultScreenState extends State<ResultScreen> {
           const GoldHairline(width: 32),
           const SizedBox(height: 14),
           Text(cleanTitle,
-              style: GoogleFonts.notoSerifKr(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
+              style: AppTheme.serif(
+                size: 22,
+                weight: FontWeight.w700,
                 color: AppColors.primary,
                 height: 1.4,
               )),
           if (cleanKey.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(cleanKey,
-                style: GoogleFonts.notoSerifKr(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w600,
+                style: AppTheme.serif(
+                  size: 15.5,
+                  weight: FontWeight.w600,
                   color: AppColors.gold,
                   height: 1.5,
                 )),
@@ -944,9 +965,9 @@ class _ResultScreenState extends State<ResultScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(_stripBoldMarkers(title),
-                    style: GoogleFonts.notoSerifKr(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                    style: AppTheme.serif(
+                      size: 16,
+                      weight: FontWeight.w700,
                       color: AppColors.primary,
                     )),
               ),
@@ -993,9 +1014,9 @@ class _ResultScreenState extends State<ResultScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(_stripBoldMarkers(title),
-                    style: GoogleFonts.notoSerifKr(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                    style: AppTheme.serif(
+                      size: 16,
+                      weight: FontWeight.w700,
                       color: AppColors.primary,
                     )),
               ),
@@ -1016,9 +1037,9 @@ class _ResultScreenState extends State<ResultScreen> {
                         borderRadius: BorderRadius.circular(7),
                       ),
                       child: Text('${e.key + 1}',
-                          style: GoogleFonts.notoSansKr(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                          style: AppTheme.sans(
+                            size: 12,
+                            weight: FontWeight.w700,
                             color: AppColors.accent,
                           )),
                     ),
@@ -1073,15 +1094,15 @@ class _ResultScreenState extends State<ResultScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text('${r.compatibilityScore}',
-                        style: GoogleFonts.notoSerifKr(
-                          fontSize: 46,
-                          fontWeight: FontWeight.w700,
+                        style: AppTheme.serif(
+                          size: 46,
+                          weight: FontWeight.w700,
                           color: AppColors.primary,
                           height: 1,
                         )),
-                    Text('/ 100 (K07-R3)',
-                        style: GoogleFonts.notoSansKr(
-                            fontSize: 12, color: AppColors.mutedForeground)),
+                    Text('/ 100',
+                        style: AppTheme.sans(
+                            size: 12, color: AppColors.mutedForeground)),
                   ],
                 ),
               ],
@@ -1108,9 +1129,9 @@ class _ResultScreenState extends State<ResultScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(label,
-                        style: GoogleFonts.notoSerifKr(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                        style: AppTheme.serif(
+                          size: 18,
+                          weight: FontWeight.w700,
                           color: AppColors.primary,
                         )),
                   ],
@@ -1131,9 +1152,9 @@ class _ResultScreenState extends State<ResultScreen> {
                     child: Text(
                       r.boundaryShiftNotice!,
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.notoSansKr(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                      style: AppTheme.sans(
+                        size: 11.5,
+                        weight: FontWeight.w600,
                         color: AppColors.accent,
                       ),
                     ),
@@ -1152,10 +1173,10 @@ class _ResultScreenState extends State<ResultScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('K07-R3 항목별 정량 채점표',
-              style: GoogleFonts.notoSerifKr(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+          Text('항목별 궁합 점수',
+              style: AppTheme.serif(
+                size: 16,
+                weight: FontWeight.w700,
                 color: AppColors.primary,
               )),
           const SizedBox(height: 16),
@@ -1179,15 +1200,15 @@ class _ResultScreenState extends State<ResultScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(e.key,
-                          style: GoogleFonts.notoSansKr(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
+                          style: AppTheme.sans(
+                            size: 13.5,
+                            weight: FontWeight.w700,
                             color: AppColors.primary,
                           )),
                       Text(scoreText,
-                          style: GoogleFonts.notoSansKr(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                          style: AppTheme.sans(
+                            size: 13,
+                            weight: FontWeight.w600,
                             color: AppColors.accent,
                           )),
                     ],
@@ -1212,8 +1233,8 @@ class _ResultScreenState extends State<ResultScreen> {
                     const SizedBox(height: 5),
                     Text(
                       formula,
-                      style: GoogleFonts.notoSansKr(
-                        fontSize: 11.8,
+                      style: AppTheme.sans(
+                        size: 11.8,
                         color: AppColors.mutedForeground,
                         height: 1.4,
                       ),
@@ -1242,10 +1263,10 @@ class _ResultScreenState extends State<ResultScreen> {
           const Icon(Icons.pause_circle_outline,
               size: 40, color: AppColors.signalGray),
           const SizedBox(height: 12),
-          Text('궁합 판정 보류 (K08)',
-              style: GoogleFonts.notoSerifKr(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
+          Text('궁합 판정 보류',
+              style: AppTheme.serif(
+                size: 19,
+                weight: FontWeight.w700,
                 color: AppColors.primary,
               )),
           const SizedBox(height: 8),
@@ -1351,13 +1372,13 @@ class _LoadingView extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             Text(AppCopy.loadingMessage,
-                style: GoogleFonts.notoSerifKr(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                style: AppTheme.serif(
+                  size: 17,
+                  weight: FontWeight.w600,
                   color: AppColors.primary,
                 )),
             const SizedBox(height: 8),
-            BodyText('K01~K10 마스터 엔진과 4인 하네스가 명식을 정밀 검산 중입니다...',
+            BodyText('만세력과 대운·세운을 꼼꼼히 계산하고 있어요...',
                 size: 13.5,
                 align: TextAlign.center,
                 color: AppColors.mutedForeground),
@@ -1386,9 +1407,9 @@ class _ErrorView extends StatelessWidget {
                   size: 40, color: AppColors.gold),
               const SizedBox(height: 16),
               Text('잠시만요',
-                  style: GoogleFonts.notoSerifKr(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
+                  style: AppTheme.serif(
+                    size: 18,
+                    weight: FontWeight.w700,
                     color: AppColors.primary,
                   )),
               const SizedBox(height: 10),
