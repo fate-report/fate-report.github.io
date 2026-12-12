@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
@@ -271,6 +272,115 @@ class PageBackground extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(gradient: AppGradients.page),
       child: child,
+    );
+  }
+}
+
+/// 에디토리얼 스타일 부드러운 화면 전환 라우트 (0.28초 페이드 + 16px 상승, 동작 줄이기 설정 자동 존중)
+Route<T> smoothRoute<T>(Widget page) {
+  return PageRouteBuilder<T>(
+    transitionDuration: const Duration(milliseconds: 280),
+    reverseTransitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (context, animation, secondaryAnimation) => page,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.03),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+/// 카드·사주 기둥을 최초 1회만 부드럽게 순차 등장시키는 위젯 (GPU 가속, 동작 줄이기 설정 존중)
+class StaggeredReveal extends StatefulWidget {
+  final Widget child;
+  final int index;
+  final int staggerMs;
+  final int durationMs;
+  final int maxDelayMs;
+  final double offsetY;
+
+  const StaggeredReveal({
+    super.key,
+    required this.child,
+    this.index = 0,
+    this.staggerMs = 65,
+    this.durationMs = 340,
+    this.maxDelayMs = 300,
+    this.offsetY = 12.0,
+  });
+
+  @override
+  State<StaggeredReveal> createState() => _StaggeredRevealState();
+}
+
+class _StaggeredRevealState extends State<StaggeredReveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _anim;
+  Timer? _delayTimer;
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: widget.durationMs),
+    );
+    _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _ctrl.value = 1.0;
+      return;
+    }
+    final delayMs = (widget.index * widget.staggerMs).clamp(0, widget.maxDelayMs);
+    if (delayMs == 0) {
+      _ctrl.forward();
+    } else {
+      _delayTimer = Timer(Duration(milliseconds: delayMs), () {
+        if (mounted) _ctrl.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _delayTimer?.cancel();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _anim,
+      child: AnimatedBuilder(
+        animation: _anim,
+        child: widget.child,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(0, (1.0 - _anim.value) * widget.offsetY),
+          child: child,
+        ),
+      ),
     );
   }
 }

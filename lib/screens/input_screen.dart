@@ -25,6 +25,7 @@ class InputScreen extends StatefulWidget {
 
 class _InputScreenState extends State<InputScreen> {
   int _step = 0;
+  bool _movingForward = true;
   AppState? _appState;
   late final UserProfile _user;
   late final PartnerProfile _partner;
@@ -222,22 +223,30 @@ class _InputScreenState extends State<InputScreen> {
       }
     }
     if (_step < 2) {
-      setState(() => _step++);
+      setState(() {
+        _movingForward = true;
+        _step++;
+      });
     } else {
-      Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ResultScreen(
-          category: widget.category,
-          user: _user,
-          partner: _effectiveNeedsPartner ? _partner : null,
-          userQuestion: _questionCtrl.text.trim(),
+      Navigator.of(context).push(
+        smoothRoute(
+          ResultScreen(
+            category: widget.category,
+            user: _user,
+            partner: _effectiveNeedsPartner ? _partner : null,
+            userQuestion: _questionCtrl.text.trim(),
+          ),
         ),
-      ));
+      );
     }
   }
 
   void _back() {
     if (_step > 0) {
-      setState(() => _step--);
+      setState(() {
+        _movingForward = false;
+        _step--;
+      });
     } else {
       Navigator.of(context).maybePop();
     }
@@ -295,7 +304,9 @@ class _InputScreenState extends State<InputScreen> {
                           children: List.generate(steps.length, (i) {
                             final active = i <= _step;
                             return Expanded(
-                              child: Container(
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 260),
+                                curve: Curves.easeOutCubic,
                                 height: 3.5,
                                 margin:
                                     const EdgeInsets.symmetric(horizontal: 3),
@@ -324,7 +335,31 @@ class _InputScreenState extends State<InputScreen> {
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-                      child: _buildStep(),
+                      child: AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 260),
+                        reverseDuration: const Duration(milliseconds: 180),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, animation) {
+                          final beginX = _movingForward ? 0.04 : -0.04;
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: Offset(beginX, 0),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: KeyedSubtree(
+                          key: ValueKey(_step),
+                          child: _buildStep(),
+                        ),
+                      ),
                     ),
                   ),
                   Padding(
@@ -2400,7 +2435,12 @@ class _PillarConfirmCardState extends State<_PillarConfirmCard> {
                   final e = entry.value;
                   final isDay = idx == 2;
                   return Expanded(
-                    child: Container(
+                    child: StaggeredReveal(
+                      index: idx,
+                      staggerMs: 70,
+                      durationMs: 320,
+                      offsetY: 12,
+                      child: Container(
                       padding: const EdgeInsets.symmetric(
                         vertical: 14,
                         horizontal: 4,
@@ -2451,6 +2491,7 @@ class _PillarConfirmCardState extends State<_PillarConfirmCard> {
                           ],
                         ],
                       ),
+                    ),
                     ),
                   );
                 }).toList(),

@@ -221,10 +221,11 @@ class _HeroSection extends StatelessWidget {
                     context
                         .read<AppState>()
                         .selectCategory(AnalysisCategory.basic);
-                    Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) =>
-                          const InputScreen(category: AnalysisCategory.basic),
-                    ));
+                    Navigator.of(context).push(
+                      smoothRoute(
+                        const InputScreen(category: AnalysisCategory.basic),
+                      ),
+                    );
                   },
                 ),
               ],
@@ -296,9 +297,9 @@ class _CategoryCard extends StatelessWidget {
         highlightColor: AppColors.gold.withValues(alpha: 0.04),
         onTap: () {
           context.read<AppState>().selectCategory(info.category);
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => InputScreen(category: info.category),
-          ));
+          Navigator.of(context).push(
+            smoothRoute(InputScreen(category: info.category)),
+          );
         },
         child: SoftCard(
           padding: const EdgeInsets.fromLTRB(18, 18, 16, 18),

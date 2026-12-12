@@ -333,54 +333,63 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
+  Widget _staggerCard(int idx, Widget child) => StaggeredReveal(
+        index: idx,
+        staggerMs: 60,
+        durationMs: 340,
+        maxDelayMs: 300,
+        offsetY: 14,
+        child: child,
+      );
+
   Widget _generalCards() {
     final r = _general!;
     final showSummaryInHeader =
         r.resultSummary.isNotEmpty && r.resultSummary != r.briefingBody;
+    final cards = <Widget>[
+      if (widget.userQuestion.trim().isNotEmpty) _userQuestionBanner(),
+      _keyResultCard(
+        r.resultTitle,
+        r.keyPoint,
+        showSummaryInHeader ? r.resultSummary : '',
+      ),
+      if (r.briefingBody.isNotEmpty)
+        _masterBriefingCard(
+          r.briefingTitle.isNotEmpty ? r.briefingTitle : '마스터 심층 브리핑',
+          r.briefingBody,
+        ),
+      if (r.goodPoints.isNotEmpty)
+        _listCard(
+          r.goodTitle.isNotEmpty ? r.goodTitle : '유리한 기회 · 강점 요인',
+          r.goodPoints,
+          AppColors.goodBg,
+          AppColors.signalGreen,
+          Icons.eco_outlined,
+        ),
+      if (r.riskPoints.isNotEmpty)
+        _listCard(
+          r.riskTitle.isNotEmpty ? r.riskTitle : '주의할 리스크 요인',
+          r.riskPoints,
+          AppColors.riskBg,
+          AppColors.gold,
+          Icons.warning_amber_rounded,
+        ),
+      if (r.actionItems.isNotEmpty)
+        _actionCard(
+          r.actionItems,
+          title: r.actionTitle.isNotEmpty ? r.actionTitle : '지금 바로 해볼 현실 전략',
+        ),
+      _auditFooterCard(r.auditFooter, r.confidenceStatus),
+      _noticeCard(r.warningMessage),
+    ];
     return Column(
       children: [
-        _userQuestionBanner(),
-        _keyResultCard(
-          r.resultTitle,
-          r.keyPoint,
-          showSummaryInHeader ? r.resultSummary : '',
-        ),
-        const SizedBox(height: 12),
-        if (r.briefingBody.isNotEmpty) ...[
-          _masterBriefingCard(
-            r.briefingTitle.isNotEmpty ? r.briefingTitle : '마스터 심층 브리핑',
-            r.briefingBody,
-          ),
-          const SizedBox(height: 12),
+        for (int i = 0; i < cards.length; i++) ...[
+          _staggerCard(i, cards[i]),
+          if (i < cards.length - 1 &&
+              !(i == 0 && widget.userQuestion.trim().isNotEmpty))
+            const SizedBox(height: 12),
         ],
-        if (r.goodPoints.isNotEmpty)
-          _listCard(
-            r.goodTitle.isNotEmpty ? r.goodTitle : '유리한 기회 · 강점 요인',
-            r.goodPoints,
-            AppColors.goodBg,
-            AppColors.signalGreen,
-            Icons.eco_outlined,
-          ),
-        if (r.goodPoints.isNotEmpty) const SizedBox(height: 12),
-        if (r.riskPoints.isNotEmpty)
-          _listCard(
-            r.riskTitle.isNotEmpty ? r.riskTitle : '주의할 리스크 요인',
-            r.riskPoints,
-            AppColors.riskBg,
-            AppColors.gold,
-            Icons.warning_amber_rounded,
-          ),
-        if (r.riskPoints.isNotEmpty) const SizedBox(height: 12),
-        if (r.actionItems.isNotEmpty) ...[
-          _actionCard(
-            r.actionItems,
-            title: r.actionTitle.isNotEmpty ? r.actionTitle : '지금 바로 해볼 현실 전략',
-          ),
-          const SizedBox(height: 12),
-        ],
-        _auditFooterCard(r.auditFooter, r.confidenceStatus),
-        const SizedBox(height: 12),
-        _noticeCard(r.warningMessage),
       ],
     );
   }
@@ -409,54 +418,49 @@ class _ResultScreenState extends State<ResultScreen> {
         ],
       );
     }
+    final hasQ = widget.userQuestion.trim().isNotEmpty;
+    final cards = <Widget>[
+      if (hasQ) _userQuestionBanner(directAnswer: r.finalJudgment),
+      _scoreCard(r),
+      _detailScoresCard(r),
+      if (r.briefingBody.isNotEmpty)
+        _masterBriefingCard(
+          r.briefingTitle.isNotEmpty ? r.briefingTitle : '마스터 궁합 브리핑',
+          r.briefingBody,
+        ),
+      if (r.goodParts.isNotEmpty)
+        _listCard(
+          r.goodTitle.isNotEmpty ? r.goodTitle : '잘 맞는 시너지 요인',
+          r.goodParts,
+          AppColors.goodBg,
+          AppColors.signalGreen,
+          Icons.favorite_outline,
+        ),
+      if (r.riskParts.isNotEmpty)
+        _listCard(
+          r.riskTitle.isNotEmpty ? r.riskTitle : '조심할 마찰 요인',
+          r.riskParts,
+          AppColors.riskBg,
+          AppColors.gold,
+          Icons.warning_amber_rounded,
+        ),
+      if (r.finalJudgment.isNotEmpty && !hasQ)
+        _keyResultCard('핵심 결론 및 관계 운영 방향', '', r.finalJudgment),
+      if (r.actionItems.isNotEmpty)
+        _actionCard(
+          r.actionItems,
+          title: r.actionTitle.isNotEmpty ? r.actionTitle : '지금 바로 해볼 현실 전략',
+        ),
+      _auditFooterCard(r.auditFooter, r.confidenceStatus),
+      _noticeCard(AppCopy.compatNotice),
+    ];
     return Column(
       children: [
-        _userQuestionBanner(directAnswer: r.finalJudgment),
-        _scoreCard(r),
-        const SizedBox(height: 12),
-        _detailScoresCard(r),
-        const SizedBox(height: 12),
-        if (r.briefingBody.isNotEmpty) ...[
-          _masterBriefingCard(
-            r.briefingTitle.isNotEmpty
-                ? r.briefingTitle
-                : '마스터 궁합 브리핑',
-            r.briefingBody,
-          ),
-          const SizedBox(height: 12),
+        for (int i = 0; i < cards.length; i++) ...[
+          _staggerCard(i, cards[i]),
+          if (i < cards.length - 1 && !(i == 0 && hasQ))
+            const SizedBox(height: 12),
         ],
-        if (r.goodParts.isNotEmpty)
-          _listCard(
-            r.goodTitle.isNotEmpty ? r.goodTitle : '잘 맞는 시너지 요인',
-            r.goodParts,
-            AppColors.goodBg,
-            AppColors.signalGreen,
-            Icons.favorite_outline,
-          ),
-        if (r.goodParts.isNotEmpty) const SizedBox(height: 12),
-        if (r.riskParts.isNotEmpty)
-          _listCard(
-            r.riskTitle.isNotEmpty ? r.riskTitle : '조심할 마찰 요인',
-            r.riskParts,
-            AppColors.riskBg,
-            AppColors.gold,
-            Icons.warning_amber_rounded,
-          ),
-        if (r.riskParts.isNotEmpty) const SizedBox(height: 12),
-        if (r.finalJudgment.isNotEmpty && widget.userQuestion.trim().isEmpty) ...[
-          _keyResultCard('핵심 결론 및 관계 운영 방향', '', r.finalJudgment),
-          const SizedBox(height: 12),
-        ],
-        if (r.actionItems.isNotEmpty) ...[
-          _actionCard(
-            r.actionItems,
-            title: r.actionTitle.isNotEmpty ? r.actionTitle : '지금 바로 해볼 현실 전략',
-          ),
-          const SizedBox(height: 12),
-        ],
-        _auditFooterCard(r.auditFooter, r.confidenceStatus),
-        const SizedBox(height: 12),
-        _noticeCard(AppCopy.compatNotice),
       ],
     );
   }
