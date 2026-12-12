@@ -25,6 +25,7 @@ class InputScreen extends StatefulWidget {
 
 class _InputScreenState extends State<InputScreen> {
   int _step = 0;
+  AppState? _appState;
   late final UserProfile _user;
   late final PartnerProfile _partner;
   final TextEditingController _questionCtrl = TextEditingController();
@@ -44,27 +45,53 @@ class _InputScreenState extends State<InputScreen> {
   @override
   void initState() {
     super.initState();
-    AppState? appState;
     try {
-      appState = Provider.of<AppState>(context, listen: false);
+      _appState = Provider.of<AppState>(context, listen: false);
     } catch (_) {}
-    _user = appState?.user ?? UserProfile();
-    _partner = appState?.partner ?? PartnerProfile();
-    // 새로고침으로 앱 상태가 비었으면 탭에 임시 저장된 입력을 되살린다.
+    _user = _appState?.user ?? UserProfile();
+    _partner = _appState?.partner ?? PartnerProfile();
+    // 새로고침으로 앱 상태가 비었으면 탭에 임시 저장된 입력(수동 명식 포함)을 되살린다.
     if (_user.birthDate == null && _user.gender.isEmpty) {
       InputDraft.restoreInto(_user, _partner);
     }
+    final extras = InputDraft.readUiExtras();
+    if (_appState != null && _appState!.userQuestion.isNotEmpty) {
+      _questionCtrl.text = _appState!.userQuestion;
+    } else if (extras.userQuestion.isNotEmpty) {
+      _questionCtrl.text = extras.userQuestion;
+      _appState?.userQuestion = extras.userQuestion;
+    }
+    if (extras.includePartnerInLove != null) {
+      _includePartnerInLove = extras.includePartnerInLove!;
+    }
+    _questionCtrl.addListener(_onQuestionChanged);
+  }
+
+  void _onQuestionChanged() {
+    _appState?.userQuestion = _questionCtrl.text;
+    InputDraft.save(
+      _user,
+      _partner,
+      userQuestion: _questionCtrl.text,
+      includePartnerInLove: _includePartnerInLove,
+    );
   }
 
   // 입력이 바뀔 때마다 탭 임시 저장소에 저장한다.
   @override
   void setState(VoidCallback fn) {
     super.setState(fn);
-    InputDraft.save(_user, _partner);
+    InputDraft.save(
+      _user,
+      _partner,
+      userQuestion: _questionCtrl.text,
+      includePartnerInLove: _includePartnerInLove,
+    );
   }
 
   @override
   void dispose() {
+    _questionCtrl.removeListener(_onQuestionChanged);
     _questionCtrl.dispose();
     super.dispose();
   }
@@ -152,6 +179,8 @@ class _InputScreenState extends State<InputScreen> {
         if (t != null) {
           _user.birthTime =
               '${t.$1.toString().padLeft(2, '0')}:${t.$2.toString().padLeft(2, '0')}';
+        } else {
+          _user.birthTimeUnknown = true;
         }
         final r = SajuCalculator.calculate(
           year: _user.birthDate!.year,
@@ -175,6 +204,8 @@ class _InputScreenState extends State<InputScreen> {
         if (pt != null) {
           _partner.partnerBirthTime =
               '${pt.$1.toString().padLeft(2, '0')}:${pt.$2.toString().padLeft(2, '0')}';
+        } else {
+          _partner.partnerBirthTimeUnknown = true;
         }
         final r = SajuCalculator.calculate(
           year: _partner.partnerBirthDate!.year,
@@ -214,12 +245,18 @@ class _InputScreenState extends State<InputScreen> {
 
   bool get _canProceed {
     if (_step == 0) {
+      final meTimeOk =
+          _user.birthTimeUnknown || _parseTime(_user.birthTime) != null;
       final meOk = _user.birthDate != null &&
           _user.gender.isNotEmpty &&
+          meTimeOk &&
           !_hasInvalidTimeInput(_user.birthTime, _user.birthTimeUnknown);
+      final pTimeOk = _partner.partnerBirthTimeUnknown ||
+          _parseTime(_partner.partnerBirthTime) != null;
       final pOk = !_effectiveNeedsPartner ||
           (_partner.partnerBirthDate != null &&
               _partner.partnerGender.isNotEmpty &&
+              pTimeOk &&
               !_hasInvalidTimeInput(
                 _partner.partnerBirthTime,
                 _partner.partnerBirthTimeUnknown,
@@ -648,8 +685,8 @@ class _PersonFormState extends State<_PersonForm> {
   /// 양력 및 음력(평달·윤달, 음력 2월 29·30일 포함)을 모두 정확히 선택할 수 있는 만세력 전용 연·월·일 다이얼로그
   Future<void> _showManseryeokDatePicker(BuildContext context) async {
     final nowKst = SajuCalculator.nowKst();
-    int selYear = widget.date?.year ?? 1998;
-    int selMonth = widget.date?.month ?? 5;
+    int selYear = (widget.date?.year ?? 1998).clamp(1920, nowKst.year);
+    int selMonth = (widget.date?.month ?? 5).clamp(1, 12);
     int selDay = widget.date?.day ?? 15;
 
     await showDialog(
@@ -881,9 +918,10 @@ class _PersonFormState extends State<_PersonForm> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
+          final hasQuery = query.trim().isNotEmpty;
           final filtered = birthPlaces.where((p) {
             final groupMatch =
-                selectedGroup == '전체' || p.group == selectedGroup;
+                hasQuery || selectedGroup == '전체' || p.group == selectedGroup;
             return groupMatch && p.matchesQuery(query);
           }).toList();
 
@@ -920,14 +958,19 @@ class _PersonFormState extends State<_PersonForm> {
                 children: [
                   TextField(
                     decoration: _dec(
-                      '시·군 검색 (예: 용인, 천안, 마산, 분당)',
+                      '시·군·구 검색 (예: 강남구, 분당, 경기도 용인, 마산)',
                       prefixIcon: const Icon(
                         Icons.search,
                         size: 18,
                         color: AppColors.gold,
                       ),
                     ),
-                    onChanged: (v) => setDialogState(() => query = v),
+                    onChanged: (v) => setDialogState(() {
+                      query = v;
+                      if (v.trim().isNotEmpty && selectedGroup != '전체') {
+                        selectedGroup = '전체';
+                      }
+                    }),
                   ),
                   const SizedBox(height: 10),
                   SingleChildScrollView(
@@ -980,7 +1023,7 @@ class _PersonFormState extends State<_PersonForm> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  '일치하는 시·군이 없습니다.\n인근 시·군 이름으로 검색해 보세요.',
+                                  '일치하는 시·군·구가 없습니다.\n인근 시·군 이름으로 찾거나, 해외·이북 출생이면 아래에서 보정을 꺼 주세요.',
                                   textAlign: TextAlign.center,
                                   style: AppTheme.sans(
                                     size: 13,
@@ -988,14 +1031,15 @@ class _PersonFormState extends State<_PersonForm> {
                                     height: 1.5,
                                   ),
                                 ),
-                                if (selectedGroup != '전체') ...[
-                                  const SizedBox(height: 8),
-                                  TextButton(
-                                    onPressed: () => setDialogState(
-                                        () => selectedGroup = '전체'),
-                                    child: const Text('전체 지역에서 다시 찾기'),
-                                  ),
-                                ],
+                                const SizedBox(height: 8),
+                                TextButton(
+                                  onPressed: () {
+                                    widget.onPlace(null);
+                                    widget.onApplyLocalTime(false);
+                                    Navigator.of(ctx).pop();
+                                  },
+                                  child: const Text('해외·이북 출생 (지역시 보정 끄기)'),
+                                ),
                               ],
                             ),
                           )
@@ -1092,6 +1136,14 @@ class _PersonFormState extends State<_PersonForm> {
               ),
             ),
             actions: [
+              TextButton(
+                onPressed: () {
+                  widget.onPlace(null);
+                  widget.onApplyLocalTime(false);
+                  Navigator.of(ctx).pop();
+                },
+                child: const Text('해외·이북(보정 끄기)'),
+              ),
               if (widget.place != null)
                 TextButton(
                   onPressed: () {
@@ -1175,6 +1227,50 @@ class _PersonFormState extends State<_PersonForm> {
             ),
           ],
           const SizedBox(height: 16),
+          _fieldLabel('양력 / 음력'),
+          const SizedBox(height: 8),
+          _Choice(
+            options: const {
+              'solar': '양력',
+              'lunar': '음력(평달)',
+              'lunar_leap': '음력(윤달)',
+            },
+            value: widget.calendar,
+            onChanged: widget.onCalendar,
+          ),
+          if (isLunar) ...[
+            const SizedBox(height: 8),
+            Text(
+              '※ 한국천문연구원 표준 만세력 기준으로 음력(평달·윤달)을 양력으로 정밀 변환합니다.',
+              style: AppTheme.sans(
+                size: 11.5,
+                color: AppColors.mutedForeground,
+                height: 1.4,
+              ),
+            ),
+          ],
+          if (widget.calendar == 'lunar_leap' &&
+              widget.date != null &&
+              LunarConverter.leapMonthOfYear(widget.date!.year) !=
+                  widget.date!.month) ...[
+            const SizedBox(height: 6),
+            Builder(
+              builder: (context) {
+                final leapM =
+                    LunarConverter.leapMonthOfYear(widget.date!.year);
+                return Text(
+                  '※ ${widget.date!.year}년은 윤${widget.date!.month}월이 없어요(${leapM != null ? "윤$leapM월만 존재" : "윤달 없는 해"}). 이대로 진행하면 평달 기준으로 변환됩니다.',
+                  style: AppTheme.sans(
+                    size: 11.5,
+                    weight: FontWeight.w600,
+                    color: Colors.redAccent,
+                    height: 1.4,
+                  ),
+                );
+              },
+            ),
+          ],
+          const SizedBox(height: 16),
           _fieldLabel('생년월일'),
           const SizedBox(height: 8),
           InkWell(
@@ -1206,29 +1302,6 @@ class _PersonFormState extends State<_PersonForm> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          _fieldLabel('양력 / 음력'),
-          const SizedBox(height: 8),
-          _Choice(
-            options: const {
-              'solar': '양력',
-              'lunar': '음력(평달)',
-              'lunar_leap': '음력(윤달)',
-            },
-            value: widget.calendar,
-            onChanged: widget.onCalendar,
-          ),
-          if (isLunar) ...[
-            const SizedBox(height: 8),
-            Text(
-              '※ 한국천문연구원 표준 만세력 기준으로 음력(평달·윤달)을 양력으로 정밀 변환합니다.',
-              style: AppTheme.sans(
-                size: 11.5,
-                color: AppColors.mutedForeground,
-                height: 1.4,
-              ),
-            ),
-          ],
           const SizedBox(height: 16),
           _fieldLabel('출생시간'),
           const SizedBox(height: 8),
@@ -1305,6 +1378,17 @@ class _PersonFormState extends State<_PersonForm> {
                 color: Colors.redAccent,
               ),
             ),
+          ] else if (!widget.timeUnknown &&
+              _InputScreenState._parseTime(widget.time) == null) ...[
+            const SizedBox(height: 6),
+            Text(
+              '출생시간을 고르거나, 모르시면 아래 [출생시간 모름]을 체크해 주세요.',
+              style: AppTheme.sans(
+                size: 12.5,
+                color: AppColors.primarySoft,
+                height: 1.4,
+              ),
+            ),
           ],
           const SizedBox(height: 6),
           InkWell(
@@ -1339,7 +1423,9 @@ class _PersonFormState extends State<_PersonForm> {
             builder: (context) {
               final selectedPlace = findBirthPlace(widget.place);
               final rawPlace = widget.place?.trim() ?? '';
-              String placeLabel = '출생지역 선택 (전국 161개 시·군 검색)';
+              String placeLabel = !widget.applyLocalTime && rawPlace.isEmpty
+                  ? '지역시 보정 꺼짐 (해외·이북 또는 표준시 기준)'
+                  : '출생지역 선택 (전국 161개 시·군 검색)';
               if (selectedPlace != null) {
                 final displayTitle = (selectedPlace.region ==
                             selectedPlace.name ||
@@ -1577,6 +1663,27 @@ class _StepConfirm extends StatelessWidget {
           title: '나의 명식 (${user.userName.isEmpty ? "본인" : user.userName})',
           personName: user.userName,
           saju: mySaju,
+          isManualOverride: user.manualOverride,
+          onResetAuto: user.birthDate == null
+              ? null
+              : () {
+                  final t = user.birthTimeUnknown
+                      ? null
+                      : _InputScreenState._parseTime(user.birthTime);
+                  final r = SajuCalculator.calculate(
+                    year: user.birthDate!.year,
+                    month: user.birthDate!.month,
+                    day: user.birthDate!.day,
+                    hour: t?.$1,
+                    minute: t?.$2,
+                    placeName: user.birthPlace,
+                    applyLocalTime: user.applyLocalTime,
+                    gender: user.gender,
+                    calendarType: user.calendarType,
+                  );
+                  user.applySaju(r, isManual: false);
+                  onChanged();
+                },
           onEdit: () => _showEditDialog(
             context: context,
             label: '나의 명식 직접 수정 (K04 확정)',
@@ -1586,6 +1693,9 @@ class _StepConfirm extends StatelessWidget {
             initialH: user.hourPillar ?? '',
             hourUnknown: user.birthTimeUnknown,
             onSave: (y, m, d, h) {
+              final t = user.birthTimeUnknown
+                  ? null
+                  : _InputScreenState._parseTime(user.birthTime);
               final recalc = SajuCalculator.recalculateWithManualPillars(
                 yearPillar: y,
                 monthPillar: m,
@@ -1593,6 +1703,8 @@ class _StepConfirm extends StatelessWidget {
                 hourPillar: h.isEmpty ? null : h,
                 gender: user.gender,
                 birthDate: user.birthDate,
+                birthHour: t?.$1,
+                birthMinute: t?.$2,
                 calendarType: user.calendarType,
               );
               user.applySaju(recalc, isManual: true);
@@ -1608,6 +1720,29 @@ class _StepConfirm extends StatelessWidget {
                 '상대의 명식 (${partner!.partnerName.isEmpty ? "상대" : partner!.partnerName})',
             personName: partner!.partnerName,
             saju: partner!.toSaju(),
+            isManualOverride: partner!.partnerManualOverride,
+            onResetAuto: partner!.partnerBirthDate == null
+                ? null
+                : () {
+                    final pt = partner!.partnerBirthTimeUnknown
+                        ? null
+                        : _InputScreenState._parseTime(
+                            partner!.partnerBirthTime,
+                          );
+                    final r = SajuCalculator.calculate(
+                      year: partner!.partnerBirthDate!.year,
+                      month: partner!.partnerBirthDate!.month,
+                      day: partner!.partnerBirthDate!.day,
+                      hour: pt?.$1,
+                      minute: pt?.$2,
+                      placeName: partner!.partnerBirthPlace,
+                      applyLocalTime: partner!.partnerApplyLocalTime,
+                      gender: partner!.partnerGender,
+                      calendarType: partner!.partnerCalendarType,
+                    );
+                    partner!.applySaju(r, isManual: false);
+                    onChanged();
+                  },
             onEdit: () => _showEditDialog(
               context: context,
               label: '상대 명식 직접 수정 (K04 확정)',
@@ -1617,6 +1752,9 @@ class _StepConfirm extends StatelessWidget {
               initialH: partner!.partnerHourPillar ?? '',
               hourUnknown: partner!.partnerBirthTimeUnknown,
               onSave: (y, m, d, h) {
+                final pt = partner!.partnerBirthTimeUnknown
+                    ? null
+                    : _InputScreenState._parseTime(partner!.partnerBirthTime);
                 final recalc = SajuCalculator.recalculateWithManualPillars(
                   yearPillar: y,
                   monthPillar: m,
@@ -1624,6 +1762,8 @@ class _StepConfirm extends StatelessWidget {
                   hourPillar: h.isEmpty ? null : h,
                   gender: partner!.partnerGender,
                   birthDate: partner!.partnerBirthDate,
+                  birthHour: pt?.$1,
+                  birthMinute: pt?.$2,
                   calendarType: partner!.partnerCalendarType,
                 );
                 partner!.applySaju(recalc, isManual: true);
@@ -1819,11 +1959,13 @@ class _StepQuestion extends StatelessWidget {
   }
 
   List<String> _examples(AnalysisCategory c) {
+    final curYear = SajuCalculator.nowKst().year;
+    final nextYear = curYear + 1;
     switch (c) {
       case AnalysisCategory.basic:
         return [
-          '내 타고난 강점과 올해 2026년 흐름이 궁금해요.',
-          '올해(2026)랑 내년(2027) 중 언제가 이직·도전에 더 유리할까요?',
+          '내 타고난 강점과 올해 $curYear년 흐름이 궁금해요.',
+          '올해($curYear)랑 내년($nextYear) 중 언제가 이직·도전에 더 유리할까요?',
           '내 사주에 맞는 일하는 방식과 재물 관리 전략을 알려주세요.',
         ];
       case AnalysisCategory.love:
@@ -2209,12 +2351,16 @@ class _PillarConfirmCard extends StatefulWidget {
   final String personName;
   final SajuResult saju;
   final VoidCallback onEdit;
+  final bool isManualOverride;
+  final VoidCallback? onResetAuto;
 
   const _PillarConfirmCard({
     required this.title,
     required this.personName,
     required this.saju,
     required this.onEdit,
+    this.isManualOverride = false,
+    this.onResetAuto,
   });
 
   @override
@@ -2275,30 +2421,56 @@ class _PillarConfirmCardState extends State<_PillarConfirmCard> {
                       ),
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: widget.onEdit,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.isManualOverride && widget.onResetAuto != null)
+                        TextButton(
+                          onPressed: widget.onResetAuto,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            '자동 복원',
+                            style: AppTheme.sans(
+                              size: 12,
+                              weight: FontWeight.w600,
+                              color: AppColors.mutedForeground,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      TextButton.icon(
+                        onPressed: widget.onEdit,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(
+                          Icons.edit_outlined,
+                          size: 15,
+                          color: AppColors.gold,
+                        ),
+                        label: Text(
+                          '수정',
+                          style: AppTheme.sans(
+                            size: 13,
+                            weight: FontWeight.w600,
+                            color: AppColors.gold,
+                            height: 1,
+                          ),
+                        ),
                       ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: const Icon(
-                      Icons.edit_outlined,
-                      size: 15,
-                      color: AppColors.gold,
-                    ),
-                    label: Text(
-                      '수정',
-                      style: AppTheme.sans(
-                        size: 13,
-                        weight: FontWeight.w600,
-                        color: AppColors.gold,
-                        height: 1,
-                      ),
-                    ),
+                    ],
                   ),
                 ],
               ),

@@ -3,7 +3,7 @@
  * Fate Report 4대 전문 검증 하네스 (Automated Multi-Specialist Verification Gate)
  *
  * - 하네스 A (만세력·K01~K10 정량 감사관): K01~K10 1:1 공식·테이블 정합성 검증
- * - 하네스 B (API·모델 폴백·환각 감시관): analyze.js 문법/5모델 폴백/타임아웃/헬스체크 + JEV 환각 차단 검증
+ * - 하네스 B (API·모델 폴백·환각 감시관): analyze.js 문법/실존 모델 폴백/예산 타임아웃/헬스체크 + JEV 환각 차단 검증
  * - 하네스 C (배포·단일화 엉킴 방지관): cloudflare-dist(public/ + functions/) 분리 구조 & 프로덕션 락 검증
  * - 하네스 D (라이브 사이트 실전 점검관): `--live <URL>` 옵션 실행 시 실제 배포된 화면·API 최신 여부 즉시 판별
  */
@@ -115,7 +115,7 @@ function runStaticHarnesses() {
       bpLonOk &&
       bp.includes('findBirthPlace') &&
       bp.includes('matchesQuery'),
-    `${bpMatches.length}개 시·군 수록 (중복 0건, 동경 124.5~131.5° 검증, 별칭 검색 지원)`
+    `${bpMatches.length}개 시·군 수록 (중복 0건, 동경 124.5~131.5° 검증, 별칭·복합어·구 단위 검색 지원)`
   );
 
   const k06Ok =
@@ -125,14 +125,21 @@ function runStaticHarnesses() {
     rel.includes("{'진', '오', '유', '해'}");
   check('하네스 A', 'K06 합충형해파·오행', k06Ok, '천간합·육합·육충·형·자형·삼합·방합·삼형 일치');
 
-  const k07Ok = ce.includes('math.min(plusC, 13)') && pb.includes('가점 합계 최대 `+13`');
-  check('하네스 A', 'K07-R3 궁합 코드-프롬프트 동기화', k07Ok, 'C항목 가점 상한 +13(12+13=25점) 양측 일치');
+  const k07Ok =
+    ce.includes('math.min(plusC, 13)') &&
+    pb.includes('가점 합계 최대 `+13`') &&
+    ce.includes('greenMinScore = 64') &&
+    ce.includes('yellowMinScore = 54') &&
+    ce.includes('maxHourShift = 4') &&
+    pb.includes('64~100점 = GREEN') &&
+    rs.includes('64~100점');
+  check('하네스 A', 'K07-R3 궁합 코드-프롬프트-UI 동기화', k07Ok, 'C항목 +13 상한 & 신호등 64/54 기준 & 시주 -4~+4 삼자 일치');
 
   check(
     '하네스 A',
-    'K08 7대 브레이크·음력 윤달',
+    'K08 7대 브레이크·한국 표준 음력 윤달',
     ce.includes('isValidGanzhiPillar') && lc.includes('_regDaysBeforeLeap') && sc.includes('checkTermBoundaryWarning'),
-    '60갑자 유효성·윤달 변환·24시간 절기 경계 경고'
+    '60갑자 유효성·한국 표준 음력/윤달 변환·24시간 절기 경계 경고'
   );
 
   const hiddenMap = {
@@ -174,15 +181,18 @@ function runStaticHarnesses() {
 
   check(
     '하네스 B',
-    '무료 5모델 자동 전환 + OpenRouter 백업',
+    '실존 Gemini 4모델 자동 전환 + OpenRouter 백업 + 총 예산 타임아웃',
     proxy.includes('gemini-2.5-flash') &&
       proxy.includes('gemini-2.5-flash-lite') &&
-      proxy.includes('gemini-3.1-flash-lite') &&
-      proxy.includes('gemini-3.8-flash') &&
+      proxy.includes('gemini-2.0-flash') &&
+      proxy.includes('gemini-2.0-flash-lite') &&
+      !proxy.includes('gemini-3.1-flash-lite') &&
+      !proxy.includes('gemini-3.8-flash') &&
+      proxy.includes('TOTAL_BUDGET_MS') &&
       proxy.includes('callOpenRouterFallback') &&
       proxy.includes('AbortSignal.timeout') &&
       proxy.includes('onRequestGet'),
-    'Flash → Flash-Lite → 3.x → 2.0 → OpenRouter 자동 폴백 + 22초 타임아웃 + GET 헬스체크'
+    '실존 2.5/2.0 Flash 계열 4모델 + OpenRouter 폴백 + 46초 총예산 가드 + GET 헬스체크'
   );
 
   check(

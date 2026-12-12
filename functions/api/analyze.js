@@ -1,5 +1,5 @@
 // Cloudflare Pages Function — AI 프록시 (앱 → 여기 → Gemini / OpenRouter 백업)
-// 앱에서 { system, prompt } 를 받아 무료 최상위 Gemini 모델 체인
+// 앱에서 { system, prompt } 를 받아 무료 최상위 Gemini 실존 모델 체인
 // (Flash → Flash-Lite 자동 폴백 + 선택적 OpenRouter :free 2차 백업)으로 호출하고
 // 순수 JSON 결과만 돌려준다. API 키는 서버 환경변수(GEMINI_API_KEY)에만 존재.
 //
@@ -7,21 +7,39 @@
 
 const PROXY_VERSION = 'v2-fallback-5models';
 
+// Google Gemini v1beta generateContent 실존 모델 체인
 const DEFAULT_GEMINI_MODELS = [
   'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
-  'gemini-3.1-flash-lite',
-  'gemini-3.8-flash',
   'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
 ];
 
 const DEFAULT_OPENROUTER_MODEL = 'qwen/qwen3-235b-a22b:free';
-const MODEL_TIMEOUT_MS = 22000;
+const MODEL_TIMEOUT_MS = 18000;
+// 클라이언트(60초)가 먼저 끊기지 않도록 서버 전체 폴백 데드라인을 46초로 제한
+const TOTAL_BUDGET_MS = 46000;
 
 const STEMS = ['갑', '을', '병', '정', '무', '기', '경', '신', '임', '계'];
 const STEMS_HANJA = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
 const BRANCHES = ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해'];
 const BRANCHES_HANJA = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+
+// 2024~2035년 정밀 입춘 시각 (KST: [월, 일, 시, 분] — solar_term_table.dart와 동일)
+const IPCHUN_KST = {
+  2024: [2, 4, 17, 27],
+  2025: [2, 3, 23, 10],
+  2026: [2, 4, 5, 2],
+  2027: [2, 4, 10, 46],
+  2028: [2, 4, 16, 31],
+  2029: [2, 3, 22, 20],
+  2030: [2, 4, 4, 8],
+  2031: [2, 4, 9, 57],
+  2032: [2, 4, 15, 48],
+  2033: [2, 3, 21, 41],
+  2034: [2, 4, 3, 34],
+  2035: [2, 4, 9, 25],
+};
 
 function yearGanzhi(y) {
   const idx = ((y - 4) % 60 + 60) % 60;
@@ -30,19 +48,32 @@ function yearGanzhi(y) {
   return `${STEMS[s]}${BRANCHES[b]}(${STEMS_HANJA[s]}${BRANCHES_HANJA[b]})`;
 }
 
-function buildKstTimeAnchor() {
-  const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+function isBeforeIpchunKst(y, m, d, h, mi) {
+  const entry = IPCHUN_KST[y] || [2, 4, 5, 0];
+  const cur = Date.UTC(y, m - 1, d, h, mi);
+  const ip = Date.UTC(y, entry[0] - 1, entry[1], entry[2], entry[3]);
+  return cur < ip;
+}
+
+function buildKstTimeAnchor(nowMs = Date.now()) {
+  const kst = new Date(nowMs + 9 * 60 * 60 * 1000);
   const rawY = kst.getUTCFullYear();
   const y = rawY >= 2026 ? rawY : 2026;
   const m = kst.getUTCMonth() + 1;
   const d = kst.getUTCDate();
-  const sajuYear = (m === 1 || (m === 2 && d < 4)) ? y - 1 : y;
+  const h = kst.getUTCHours();
+  const mi = kst.getUTCMinutes();
+  const beforeIpchun = isBeforeIpchunKst(y, m, d, h, mi);
+  const activeSeunYear = beforeIpchun ? y - 1 : y;
+  const seunLine = beforeIpchun
+    ? `- 양력 올해는 ${y}년(${yearGanzhi(y)}년)이나 입춘 전이므로 지금 적용 세운은 ${activeSeunYear}년(${yearGanzhi(activeSeunYear)}년)이며, ${y}년 입춘 후 ${yearGanzhi(y)}년 / 내년(${y + 1}년)은 ${yearGanzhi(y + 1)}년입니다.`
+    : `- '올해(현재 연도)' = ${y}년 ${yearGanzhi(y)}년 세운 | '내년' = ${y + 1}년 ${yearGanzhi(y + 1)}년 | '작년' = ${y - 1}년 ${yearGanzhi(y - 1)}년`;
+
   return [
-    `[시스템 절대 시간 락 (KST 실시간 기준 — 하네스 1 최우선 강제)]`,
-    `- 오늘 실제 날짜: ${y}년 ${m}월 ${d}일`,
-    `- '올해(현재 연도)' = ${y}년 ${yearGanzhi(sajuYear)}년 세운`,
-    `- '내년' = ${y + 1}년 ${yearGanzhi(sajuYear + 1)}년 / '작년' = ${y - 1}년 ${yearGanzhi(sajuYear - 1)}년`,
-    `- [절대 금지 경고]: 모델의 과거 사전학습 시점(2024년 갑진년이나 2025년 을사년)을 '올해/현재'라고 부르거나 2024년 기준으로 나이와 대운을 역산하는 환각을 엄격히 금지합니다. 모든 '올해/지금' 표현은 반드시 ${y}년(${yearGanzhi(sajuYear)}년)으로만 해석하세요.`,
+    `[서버 실시간 KST 시계 기준 (KST Hard Lock)]`,
+    `- 서버 기준 오늘 날짜(KST): ${y}년 ${m}월 ${d}일`,
+    seunLine,
+    `- [절대 금지 경고]: 모델의 과거 사전학습 시점(2024년 갑진년이나 2025년 을사년)을 '올해/현재'라고 부르거나 2024년 기준으로 나이와 대운을 역산하는 환각을 엄격히 금지합니다.`,
   ].join('\n');
 }
 
@@ -100,26 +131,72 @@ function json(obj, status = 200, extraHeaders = {}) {
   });
 }
 
-function parseJsonSafely(text) {
-  if (!text) return null;
+function tryParseObject(str) {
+  if (!str) return null;
   try {
-    return JSON.parse(text);
+    const v = JSON.parse(str.trim());
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
   } catch (_) {
-    let cleaned = text.replace(/```json/gi, '').replace(/```/g, '').trim();
-    const firstBrace = cleaned.indexOf('{');
-    const lastBrace = cleaned.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace > firstBrace) {
-      cleaned = cleaned.slice(firstBrace, lastBrace + 1);
-    }
-    try {
-      return JSON.parse(cleaned);
-    } catch (_) {
-      return null;
-    }
+    return null;
   }
 }
 
-async function callGeminiModel({ model, apiKey, finalSystem, finalPrompt }) {
+function parseJsonSafely(text) {
+  if (!text) return null;
+  // 1) 바로 파싱 시도
+  const direct = tryParseObject(text);
+  if (direct) return direct;
+
+  // 2) 추론 모델의 <think>...</think> 블록 제거
+  const stripped = String(text).replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const afterThink = tryParseObject(stripped);
+  if (afterThink) return afterThink;
+
+  // 3) ```json ... ``` 또는 ``` ... ``` 코드펜스 내부 최우선 파싱
+  const fenceRegex = /```(?:json)?\s*([\s\S]*?)```/gi;
+  let m;
+  while ((m = fenceRegex.exec(stripped)) !== null) {
+    const candidate = tryParseObject(m[1]);
+    if (candidate) return candidate;
+  }
+
+  // 4) 중괄호 균형 스캐너(문자열 내부 이스케이프 포함)로 유효 JSON 객체 추출
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < stripped.length; i++) {
+    const ch = stripped[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{') {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (ch === '}') {
+      if (depth > 0) {
+        depth--;
+        if (depth === 0 && start !== -1) {
+          const parsed = tryParseObject(stripped.slice(start, i + 1));
+          if (parsed) return parsed;
+          start = -1;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+async function callGeminiModel({ model, apiKey, finalSystem, finalPrompt, timeoutMs }) {
   const endpoint =
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
@@ -153,7 +230,7 @@ async function callGeminiModel({ model, apiKey, finalSystem, finalPrompt }) {
         'x-goog-api-key': apiKey,
       },
       body: JSON.stringify(geminiBody),
-      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (_) {
     return { ok: false, status: 502, reason: 'network_or_timeout' };
@@ -184,7 +261,7 @@ async function callGeminiModel({ model, apiKey, finalSystem, finalPrompt }) {
   return { ok: true, status: 200, model, parsed };
 }
 
-async function callOpenRouterFallback({ apiKey, model, finalSystem, finalPrompt }) {
+async function callOpenRouterFallback({ apiKey, model, finalSystem, finalPrompt, timeoutMs }) {
   let resp;
   try {
     resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -205,7 +282,7 @@ async function callOpenRouterFallback({ apiKey, model, finalSystem, finalPrompt 
           { role: 'user', content: finalPrompt },
         ],
       }),
-      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (_) {
     return { ok: false, status: 502, reason: 'openrouter_network_or_timeout' };
@@ -284,59 +361,67 @@ export async function onRequestPost(context) {
     return reply({ error: 'bad_request', message: '지원하지 않는 요청 형식' }, 400);
   }
 
-  const timeAnchor = buildKstTimeAnchor();
-  const finalSystem = system.includes('Temporal Hard Lock')
-    ? system
-    : (system ? `${timeAnchor}\n\n${system}` : timeAnchor);
-  const finalPrompt = prompt.includes('Temporal Hard Lock')
-    ? prompt
-    : `${timeAnchor}\n\n${prompt}`;
+  // 클라이언트 기기 시계 오설정에 대비해 서버의 실시간 KST 시간 앵커를 항상 최상단에 보강
+  const serverTimeAnchor = buildKstTimeAnchor();
+  const finalSystem = `${serverTimeAnchor}\n\n${system}`;
+  const finalPrompt = prompt;
 
   const modelList = env.GEMINI_MODELS
     ? env.GEMINI_MODELS.split(',').map((m) => m.trim()).filter(Boolean)
     : DEFAULT_GEMINI_MODELS;
 
-  let sawRateLimit = false;
-  let sawCreditError = false;
-  let lastError = null;
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+  const failures = [];
 
   if (geminiKey) {
     for (const model of modelList) {
+      const remaining = deadline - Date.now();
+      if (remaining < 2500) break;
       const result = await callGeminiModel({
         model,
         apiKey: geminiKey,
         finalSystem,
         finalPrompt,
+        timeoutMs: Math.min(MODEL_TIMEOUT_MS, remaining),
       });
       if (result.ok) {
         return reply(result.parsed, 200, { 'X-Fate-Model': result.model });
       }
-      if (result.status === 429) sawRateLimit = true;
-      if (result.status === 402 || result.status === 403) sawCreditError = true;
-      lastError = result;
+      failures.push(result);
     }
   }
 
   if (openRouterKey) {
-    const orModel = (env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL).trim();
-    const fallback = await callOpenRouterFallback({
-      apiKey: openRouterKey,
-      model: orModel,
-      finalSystem,
-      finalPrompt,
-    });
-    if (fallback.ok) {
-      return reply(fallback.parsed, 200, { 'X-Fate-Model': fallback.model });
+    const remaining = deadline - Date.now();
+    if (remaining >= 2500) {
+      const orModel = (env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL).trim();
+      const fallback = await callOpenRouterFallback({
+        apiKey: openRouterKey,
+        model: orModel,
+        finalSystem,
+        finalPrompt,
+        timeoutMs: Math.min(MODEL_TIMEOUT_MS, remaining),
+      });
+      if (fallback.ok) {
+        return reply(fallback.parsed, 200, { 'X-Fate-Model': fallback.model });
+      }
+      failures.push(fallback);
     }
-    if (fallback.status === 429) sawRateLimit = true;
-    lastError = fallback;
   }
 
-  if (sawRateLimit) {
+  const lastError = failures.length > 0 ? failures[failures.length - 1] : null;
+  const allRateLimited = failures.length > 0 && failures.every((f) => f.status === 429);
+  const sawCreditError = failures.some((f) => f.status === 402 || f.status === 403);
+  const sawRateLimit = failures.some((f) => f.status === 429);
+
+  if (allRateLimited) {
     return reply({ error: 'rate_limit', message: '요청 과다 (모든 무료 모델 한도 도달)' }, 429);
   }
   if (sawCreditError) {
     return reply({ error: 'credit', message: '크레딧/권한 문제' }, 402);
+  }
+  if (sawRateLimit && lastError && lastError.status === 429) {
+    return reply({ error: 'rate_limit', message: '요청 과다 (모든 무료 모델 한도 도달)' }, 429);
   }
   return reply(
     {

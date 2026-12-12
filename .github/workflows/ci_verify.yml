@@ -1,0 +1,56 @@
+name: Verify & Test Only (No Deploy)
+
+on:
+  push:
+    branches-ignore:
+      - main
+      - gh-pages
+      - cloudflare-dist
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify_and_test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run CI Verification Harness
+        run: node scripts/harness_verify.js
+
+      - name: Run Zero-BS Behavioral Oracle
+        run: |
+          node .agents/skills/saju-graph-harness/oracle.js
+          node -e "const r = require('./.agents/skills/saju-graph-harness/.state/oracle_evidence.json'); if (r.summary.total_findings_detected_by_oracle > 0) { console.error('Oracle detected failures:', r.summary); process.exit(1); }"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run Flutter unit & widget tests
+        run: flutter test
+
+      - name: Compile-check Flutter Web release bundle (No Deploy)
+        run: |
+          flutter build web --release \
+            --base-href / \
+            --dart-define=USE_MOCK=false \
+            --dart-define=AI_PROXY_URL=/api/analyze

@@ -1,5 +1,5 @@
-// 입력 중인 생년월일 정보를 새로고침해도 잃지 않도록 브라우저 탭 저장소(sessionStorage)에 임시 보관한다.
-// 탭을 닫으면 지워지며, 서버로 보내지 않는다. 계산 결과(간지)는 저장하지 않는다.
+// 입력 중인 생년월일·질문·수동 확정 명식을 새로고침해도 잃지 않도록 브라우저 탭 저장소(sessionStorage)에 임시 보관한다.
+// 탭을 닫으면 지워지며, 서버로 보내지 않는다.
 import 'dart:convert';
 
 import '../models/models.dart';
@@ -9,8 +9,13 @@ import 'input_draft_stub.dart'
 class InputDraft {
   static const _key = 'fate_report_input_draft_v1';
 
-  static void save(UserProfile u, PartnerProfile p) {
-    final data = {
+  static void save(
+    UserProfile u,
+    PartnerProfile p, {
+    String? userQuestion,
+    bool? includePartnerInLove,
+  }) {
+    final data = <String, dynamic>{
       'user': {
         'userName': u.userName,
         'gender': u.gender,
@@ -20,6 +25,16 @@ class InputDraft {
         'birthTimeUnknown': u.birthTimeUnknown,
         'birthPlace': u.birthPlace,
         'applyLocalTime': u.applyLocalTime,
+        'manualOverride': u.manualOverride,
+        if (u.manualOverride) ...{
+          'yearPillar': u.yearPillar,
+          'monthPillar': u.monthPillar,
+          'dayPillar': u.dayPillar,
+          'hourPillar': u.hourPillar,
+          'dayMaster': u.dayMaster,
+          'daeunSummary': u.daeunSummary,
+          'boundaryWarnings': u.boundaryWarnings,
+        },
       },
       'partner': {
         'partnerName': p.partnerName,
@@ -31,7 +46,20 @@ class InputDraft {
         'partnerBirthPlace': p.partnerBirthPlace,
         'partnerApplyLocalTime': p.partnerApplyLocalTime,
         'relationStatus': p.relationStatus,
+        'partnerManualOverride': p.partnerManualOverride,
+        if (p.partnerManualOverride) ...{
+          'partnerYearPillar': p.partnerYearPillar,
+          'partnerMonthPillar': p.partnerMonthPillar,
+          'partnerDayPillar': p.partnerDayPillar,
+          'partnerHourPillar': p.partnerHourPillar,
+          'partnerDayMaster': p.partnerDayMaster,
+          'partnerDaeunSummary': p.partnerDaeunSummary,
+          'partnerBoundaryWarnings': p.partnerBoundaryWarnings,
+        },
       },
+      if (userQuestion != null) 'userQuestion': userQuestion,
+      if (includePartnerInLove != null)
+        'includePartnerInLove': includePartnerInLove,
     };
     writeDraftImpl(_key, jsonEncode(data));
   }
@@ -45,6 +73,8 @@ class InputDraft {
       final du = (data['user'] as Map?)?.cast<String, dynamic>() ?? const {};
       final dp = (data['partner'] as Map?)?.cast<String, dynamic>() ?? const {};
       DateTime? date(Object? v) => v is String ? DateTime.tryParse(v) : null;
+      List<String> strList(Object? v) =>
+          v is List ? v.map((e) => e.toString()).toList() : const [];
 
       u.userName = du['userName'] as String? ?? u.userName;
       u.gender = du['gender'] as String? ?? u.gender;
@@ -54,6 +84,17 @@ class InputDraft {
       u.birthTimeUnknown = du['birthTimeUnknown'] as bool? ?? u.birthTimeUnknown;
       u.birthPlace = du['birthPlace'] as String?;
       u.applyLocalTime = du['applyLocalTime'] as bool? ?? u.applyLocalTime;
+      final uManual = du['manualOverride'] as bool? ?? false;
+      u.manualOverride = uManual;
+      if (uManual) {
+        u.yearPillar = du['yearPillar'] as String?;
+        u.monthPillar = du['monthPillar'] as String?;
+        u.dayPillar = du['dayPillar'] as String?;
+        u.hourPillar = du['hourPillar'] as String?;
+        u.dayMaster = du['dayMaster'] as String?;
+        u.daeunSummary = du['daeunSummary'] as String? ?? '';
+        u.boundaryWarnings = strList(du['boundaryWarnings']);
+      }
 
       p.partnerName = dp['partnerName'] as String? ?? p.partnerName;
       p.partnerGender = dp['partnerGender'] as String? ?? p.partnerGender;
@@ -67,9 +108,37 @@ class InputDraft {
       p.partnerApplyLocalTime =
           dp['partnerApplyLocalTime'] as bool? ?? p.partnerApplyLocalTime;
       p.relationStatus = dp['relationStatus'] as String? ?? p.relationStatus;
+      final pManual = dp['partnerManualOverride'] as bool? ?? false;
+      p.partnerManualOverride = pManual;
+      if (pManual) {
+        p.partnerYearPillar = dp['partnerYearPillar'] as String?;
+        p.partnerMonthPillar = dp['partnerMonthPillar'] as String?;
+        p.partnerDayPillar = dp['partnerDayPillar'] as String?;
+        p.partnerHourPillar = dp['partnerHourPillar'] as String?;
+        p.partnerDayMaster = dp['partnerDayMaster'] as String?;
+        p.partnerDaeunSummary = dp['partnerDaeunSummary'] as String? ?? '';
+        p.partnerBoundaryWarnings = strList(dp['partnerBoundaryWarnings']);
+      }
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// 저장된 추가 UI 상태(자유 질문, 연애 상대방 포함 토글)를 읽어 돌려준다.
+  static ({String userQuestion, bool? includePartnerInLove}) readUiExtras() {
+    final raw = readDraftImpl(_key);
+    if (raw == null || raw.isEmpty) {
+      return (userQuestion: '', includePartnerInLove: null);
+    }
+    try {
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      return (
+        userQuestion: (data['userQuestion'] as String?) ?? '',
+        includePartnerInLove: data['includePartnerInLove'] as bool?,
+      );
+    } catch (_) {
+      return (userQuestion: '', includePartnerInLove: null);
     }
   }
 }

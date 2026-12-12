@@ -12,6 +12,7 @@ class PromptBuilder {
     DateTime? now,
     UserProfile? user,
     PartnerProfile? partner,
+    bool includeMonthTables = true,
   }) {
     final dt = SajuCalculator.nowKst(now);
     final todaySaju = SajuCalculator.calculate(
@@ -23,9 +24,17 @@ class PromptBuilder {
       applyLocalTime: false,
     );
     final seunYear = SajuCalculator.activeSeunYear(dt);
-    final thisYearGanji = SajuCalculator.seunPillarOfYear(seunYear);
-    final nextYearGanji = SajuCalculator.seunPillarOfYear(seunYear + 1);
-    final prevYearGanji = SajuCalculator.seunPillarOfYear(seunYear - 1);
+    final activeSeunGanji = SajuCalculator.seunPillarOfYear(seunYear);
+    final calThisGanji = SajuCalculator.seunPillarOfYear(dt.year);
+    final calNextGanji = SajuCalculator.seunPillarOfYear(dt.year + 1);
+    final calPrevGanji = SajuCalculator.seunPillarOfYear(dt.year - 1);
+
+    final seunLine = (seunYear == dt.year)
+        ? "- '올해(현재 연도 세운, K03 입춘 기준)' = ${dt.year}년 $calThisGanji년 세운 | '작년' = ${dt.year - 1}년 $calPrevGanji년 | '내년' = ${dt.year + 1}년 $calNextGanji년"
+        : "- '올해 양력' = ${dt.year}년(입춘 이후 $calThisGanji년 세운) | '현재 적용 세운(K03 입춘 전 기준)' = 직전 $seunYear년 $activeSeunGanji년 세운 | '내년' = ${dt.year + 1}년 $calNextGanji년";
+    final banAnchor = (seunYear == dt.year)
+        ? '${dt.year}년($calThisGanji년)'
+        : '${dt.year}년(입춘 전 $seunYear년 $activeSeunGanji 세운 구간)';
 
     String ageLock = '';
     String? dmForMonth;
@@ -50,22 +59,26 @@ class PromptBuilder {
           '\n- 상대 현재 나이(${dt.year}년 기준): 만 $pManAge세 (연 나이 $pKrAge세)';
     }
 
-    final thisYearMonths = SajuCalculator.buildYearlyMonthPillars(
-      dt.year,
-      dayMaster: dmForMonth,
-    );
-    final nextYearMonths = SajuCalculator.buildYearlyMonthPillars(
-      dt.year + 1,
-      dayMaster: dmForMonth,
-    );
+    String monthTablesBlock = '';
+    if (includeMonthTables) {
+      final thisYearMonths = SajuCalculator.buildYearlyMonthPillars(
+        dt.year,
+        dayMaster: dmForMonth,
+      );
+      final nextYearMonths = SajuCalculator.buildYearlyMonthPillars(
+        dt.year + 1,
+        dayMaster: dmForMonth,
+      );
+      monthTablesBlock =
+          '\n- 올해(${dt.year}년) 1~12월 절기 월운 조견표(특정 월·시기 질문 시 즉시 참조): $thisYearMonths'
+          '\n- 내년(${dt.year + 1}년) 1~12월 절기 월운 조견표: $nextYearMonths';
+    }
 
     return '''[0. 절대 시점 및 세운·월운·나이 기준 Lock (Temporal Hard Lock — 하네스 1 최우선 강제)]
 - 오늘 실시간 날짜(KST): ${dt.year}년 ${dt.month}월 ${dt.day}일
-- '올해(현재 연도 세운, K03 입춘 기준)' = ${dt.year}년 $thisYearGanji년 세운 | '작년' = ${dt.year - 1}년 $prevYearGanji년 | '내년' = ${dt.year + 1}년 $nextYearGanji년
-- '이번 달(현재 절기 월운, K02·K05)' = ${todaySaju.monthPillar}(${todaySaju.monthPillarHanja})월 | '오늘 일진' = ${todaySaju.dayPillar}(${todaySaju.dayPillarHanja})일$ageLock
-- 올해(${dt.year}년) 1~12월 절기 월운 조견표(특정 월·시기 질문 시 즉시 참조): $thisYearMonths
-- 내년(${dt.year + 1}년) 1~12월 절기 월운 조견표: $nextYearMonths
-- [절대 금지 경고]: 사전학습 데이터의 과거 시점인 "2024년(갑진년)"이나 "2025년(을사년)"을 '올해/현재'라고 부르거나 2024년 기준으로 나이와 대운을 역산하는 행위를 절대 금지합니다. 모든 '올해/이번 달/지금' 표현은 반드시 ${dt.year}년($thisYearGanji년) 기준이어야 합니다.''';
+$seunLine
+- '이번 달(현재 절기 월운, K02·K05)' = ${todaySaju.monthPillar}(${todaySaju.monthPillarHanja})월 | '오늘 일진' = ${todaySaju.dayPillar}(${todaySaju.dayPillarHanja})일$ageLock$monthTablesBlock
+- [절대 금지 경고]: 사전학습 데이터의 과거 시점인 "2024년(갑진년)"이나 "2025년(을사년)"을 '올해/현재'라고 부르거나 2024년 기준으로 나이와 대운을 역산하는 행위를 절대 금지합니다. 모든 '올해/이번 달/지금' 표현은 반드시 $banAnchor 기준이어야 합니다.''';
   }
 
   /// 사용자 자유 질문(STEP 3)의 의도·도메인·형식(단문/비교/전문명리/구체적 고민)을 판별하여
@@ -195,7 +208,7 @@ class PromptBuilder {
   }
 
   static String systemInstruction() {
-    final temporalHeader = buildTemporalLockBlock();
+    final temporalHeader = buildTemporalLockBlock(includeMonthTables: false);
     return '$temporalHeader\n\n$_rawSystemInstruction';
   }
 
@@ -332,12 +345,12 @@ class PromptBuilder {
   - 각 쌍당 가장 강한 1개만 적용: 육합 `+3` / 직접 충 `-3` / 형(자형 포함) `-2` / 해 `-2` / 파 `-1`
   - 두 사람의 년지·월지 4글자 안에 완전한 삼합 또는 방합이 성립하면 전체 1회만 `+4` (부분합 제외)
   - 4쌍 중 직접 충이 2회 이상이면 추가 `-3` / 4글자 안에 완전한 삼형이 성립하면 추가 `-5`
-- **시주 보정 (양쪽 시간 모두 확인 시에만 적용, 기본 0점, 범위 -5~+5점)**:
+- **시주 보정 (양쪽 시간 모두 확인 시에만 적용, 기본 0점, 범위 -4~+4점)**:
   - 두 시지 1:1 비교(가장 강한 1개만): 시지 육합 `+3` / 같은 시지(자형 제외) `+1` / 시지 충 `-4` / 시지 형(자형 포함) `-3` / 시지 해 `-2` / 시지 파 `-1`
   - 두 시간(時干) 비교: 천간합 `+1`, 천간합이 없고 상생이면 `+1` (동시 적용 불가)
 - **필수 검산 순서 및 출력 포맷 락**:
-  1) 내부에서 양측 6글자 오행 개수와 A(0~35), B(0~20), C(0~25), D(0~20), 시주 보정(-5~+5)의 실제 글자 쌍을 먼저 대조·합산하고 `총점(0~100 제한) = A+B+C+D(+시주보정)` 등식이 정확히 맞는지 재검산한다.
-  2) 신호등 판정: `80~100점 = GREEN(🟢)` / `50~79점 = YELLOW(🟡)` / `0~49점 = RED(🔴)` (시간 미상 시 45~54점, 75~84점이면 시주에 따라 경계 이동 가능성 안내).
+  1) 내부에서 양측 6글자 오행 개수와 A(0~35), B(0~20), C(0~25), D(0~20), 시주 보정(-4~+4)의 실제 글자 쌍을 먼저 대조·합산하고 `총점(0~100 제한) = A+B+C+D(+시주보정)` 등식이 정확히 맞는지 재검산한다.
+  2) 신호등 판정: `64~100점 = GREEN(🟢)` / `54~63점 = YELLOW(🟡)` / `0~53점 = RED(🔴)` (시간 미상 시 50~57점, 60~67점이면 시주에 따라 경계 이동 가능성 안내).
   3) 화면 상단 요약창 출력 시 암산 오류 방지를 위해 반드시 **`항목명 (득점/만점): 기본 OO점 + 실제 작용 글자 및 가감점 요약`** 형태로 근거를 투명하게 명시한다.
 
 ## [K08] 사용자·타인 명식 도출 및 검증 7대 강제 브레이크 (무삭제 전체)
@@ -397,6 +410,7 @@ class PromptBuilder {
     final calLabel = switch (user.calendarType) {
       'lunar' => '음력 평달',
       'lunar_leap' => '음력 윤달',
+      'unknown' => '양/음력 미확인(K08 주의)',
       _ => '양력',
     };
     final birthDateStr = user.birthDate == null
@@ -475,7 +489,7 @@ $partnerBlock
 2. **질문 맞춤형 구조 및 문단 설계 (0절 1~4항)**:
 ${intent.directiveBlock}
 3. **하네스 4 확신도 판정**:
-   - 출생시간 미상(`${s.hourUnknown}`)이거나 K05/K08 경계 주의사항이 있으면 `confidenceLevel`을 `"MEDIUM"` 또는 `"LOW"`로 설정하고, 시주 제외 사실이나 경계 확인 안내를 자연스럽게 덧붙이세요.
+   - 출생시간 미상(본인: `${s.hourUnknown}`${hasPartner && partner != null ? ", 상대: `${partner.toSaju().hourUnknown}`" : ""})이거나 K05/K08 경계 주의사항이 있으면 `confidenceLevel`을 `"MEDIUM"` 또는 `"LOW"`로 설정하고, 시주 제외 사실이나 경계 확인 안내를 자연스럽게 덧붙이세요.
 
 응답 JSON 스키마 (순수 JSON만 출력):
 {
@@ -549,6 +563,9 @@ K08 기준에 따라 억지로 점수를 단정하지 말고, 왜 보류인지 �
 
     final k07SummaryBlock = comp.toK07SummaryBlock();
     final factsText = comp.factsForAi.map((f) => '  • $f').join('\n');
+    final isCompatHighConf = comp.hourIncluded &&
+        !user.hasUnresolvedBoundary &&
+        !partner.hasUnresolvedBoundary;
     final intent = _analyzeQuestionIntent(
       userQuestion: userQuestion,
       callName: myName,
@@ -583,7 +600,7 @@ ${intent.hasCustomQuestion ? '"${userQuestion.trim()}" (★ 사용자가 직접 
 2. **사용자 질문 맞춤형 입체 해설 (고정 소제목 틀 강제 금지)**:
 ${intent.directiveBlock}
 3. **하네스 4 종료 태그**:
-   - `auditFooter`에는 반드시 `[적용 기준: K04, K06, K07-R3, K08, K09, K10 | 확신도: ${comp.hourIncluded ? 'HIGH(높음)' : 'MEDIUM(보통)'}]` 형식으로 표기하세요.
+   - `auditFooter`에는 반드시 `[적용 기준: K04, K06, K07-R3, K08, K09, K10 | 확신도: ${isCompatHighConf ? 'HIGH(높음)' : 'MEDIUM(보통)'}]` 형식으로 표기하세요.
 
 응답 JSON 스키마 (순수 JSON만 출력):
 {
@@ -592,7 +609,7 @@ ${intent.directiveBlock}
   "pinpointSajuKey": "이 질문의 답을 결정짓는 양측 핵심 글자(일지 합충/오행 보완)와 결정적 타이밍 월",
   "jevLock": "하네스 1~4 검산 요약 (사용자 질문 직답 확인, K07-R3 총점 ${comp.compatibilityScore}점 수식 일치 확인)",
   "appliedKRules": ["K04", "K06", "K07-R3", "K08", "K09", "K10"],
-  "confidenceLevel": "${comp.hourIncluded ? 'HIGH' : 'MEDIUM'}",
+  "confidenceLevel": "${isCompatHighConf ? 'HIGH' : 'MEDIUM'}",
   "briefingTitle": "${intent.hasCustomQuestion ? '질문 주제에 딱 맞춘 궁합 브리핑 제목' : '마스터 궁합 브리핑 (K07-R3 · K09)'}",
   "briefingBody": "사용자 질문에 100% 맞춰 답하는 다정하고 깊이 있는 궁합 브리핑 전문 (각 문단의 핵심 결론 구절 1~2곳은 반드시 **굵은 별표**로 감싸 강조, \\n\\n 줄바꿈 포함)",
   "goodTitle": "${intent.hasCustomQuestion ? '이 질문 상황에서 두 사람에게 유리한 시너지' : '잘 맞는 시너지 요인'}",
@@ -602,7 +619,7 @@ ${intent.directiveBlock}
   "finalJudgment": "사용자의 질문에 대해 양비론 없이 명확한 방향과 타이밍을 찍어주는 핵심 결론 (1~2문장)",
   "actionTitle": "${intent.hasCustomQuestion ? '지금 당장 실천할 맞춤 행동·대화 전략' : '지금 바로 해볼 현실 전략'}",
   "actionItems": ${intent.isShortRequest ? '[]' : '["질문 해결을 위해 두 사람이 당장 실천할 구체적 행동 2~3개"]'},
-  "auditFooter": "[적용 기준: K04, K06, K07-R3, K08, K09, K10 | 확신도: ${comp.hourIncluded ? 'HIGH(높음)' : 'MEDIUM(보통)'}]",
+  "auditFooter": "[적용 기준: K04, K06, K07-R3, K08, K09, K10 | 확신도: ${isCompatHighConf ? 'HIGH(높음)' : 'MEDIUM(보통)'}]",
   "holdReason": null
 }
 ''';

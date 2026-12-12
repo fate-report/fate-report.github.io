@@ -130,10 +130,10 @@ class AiService {
     final jevLockStr =
         (json['jevLock'] ?? json['jevAudit'] ?? '').toString().trim();
 
-    final (_, enforcedFooter) =
+    final (enforcedConf, enforcedFooter) =
         JevHarnessValidator.enforceConfidenceAndFooter(
       rawConf: (json['confidenceLevel'] ??
-              (comp.hourIncluded ? 'HIGH' : 'MEDIUM'))
+              (shouldDowngrade ? 'MEDIUM' : 'HIGH'))
           .toString(),
       rawFooter: (json['auditFooter'] ?? '').toString(),
       appliedRules: const ['K04', 'K06', 'K07-R3', 'K08', 'K09', 'K10'],
@@ -166,7 +166,9 @@ class AiService {
           .map(JevHarnessValidator.sanitizeText)
           .where((s) => s.isNotEmpty)
           .toList(),
-      finalJudgment: rawFinal.isNotEmpty ? rawFinal : '두 사람의 다름을 이해하고 대화 리듬을 맞추는 것이 핵심입니다.',
+      finalJudgment: rawFinal.isNotEmpty
+          ? rawFinal
+          : '두 사람의 다름을 이해하고 대화 리듬을 맞추는 것이 핵심입니다.',
       actionTitle: JevHarnessValidator.sanitizeText(
         (json['actionTitle'] ?? '지금 바로 해볼 현실 전략').toString(),
       ),
@@ -174,6 +176,7 @@ class AiService {
           .map(JevHarnessValidator.sanitizeText)
           .where((s) => s.isNotEmpty)
           .toList(),
+      confidenceStatus: enforcedConf,
       auditFooter: enforcedFooter,
       holdReason: null,
       boundaryShiftNotice: comp.boundaryShiftNotice,
@@ -255,8 +258,17 @@ class AiService {
       throw AiException(AiErrorType.parse, '후속 질문 답변이 비어 있습니다.');
     }
 
-    final shouldDowngrade =
-        user.birthTimeUnknown || user.hasUnresolvedBoundary;
+    final shouldDowngrade = user.birthTimeUnknown ||
+        user.toSaju().hourUnknown ||
+        user.hasUnresolvedBoundary ||
+        (partner != null &&
+            (partner.partnerBirthDate != null ||
+                (partner.partnerDayPillar?.isNotEmpty ?? false)) &&
+            (partner.partnerBirthTimeUnknown ||
+                partner.toSaju().hourUnknown ||
+                partner.hasUnresolvedBoundary)) ||
+        (comp != null && !comp.hourIncluded);
+
     final (_, enforcedFooter) =
         JevHarnessValidator.enforceConfidenceAndFooter(
       rawConf: (json['confidenceLevel'] ??
@@ -290,7 +302,7 @@ class AiService {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'system': system, 'prompt': prompt}),
           )
-          .timeout(const Duration(seconds: 55));
+          .timeout(const Duration(seconds: 60));
 
       if (resp.statusCode == 429) {
         throw AiException(AiErrorType.rateLimit, '요청 과다');

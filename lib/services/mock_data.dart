@@ -1,5 +1,6 @@
 import '../content/copy.dart';
 import '../manseryeok/ganzhi.dart';
+import '../manseryeok/saju_calculator.dart';
 import '../models/models.dart';
 import '../compat/compat_engine.dart';
 
@@ -7,6 +8,18 @@ import '../compat/compat_engine.dart';
 /// 실제 계산된 사용자의 사주 8글자·일간·오행 분포·K07-R3 채점표를 반영하여
 /// 다정한 카톡형 투트랙 브리핑과 하네스 4 확신도 배지를 생성한다.
 class MockData {
+  static bool _hasJongseong(String word) {
+    final trimmed = word.trim();
+    if (trimmed.isEmpty) return false;
+    final code = trimmed.codeUnitAt(trimmed.length - 1);
+    if (code < 0xAC00 || code > 0xD7A3) return false;
+    return (code - 0xAC00) % 28 != 0;
+  }
+
+  static String _topicParticle(String word) => _hasJongseong(word) ? '은' : '는';
+
+  static String _andParticle(String word) => _hasJongseong(word) ? '과' : '와';
+
   static AnalysisResult general({
     required UserProfile user,
     PartnerProfile? partner,
@@ -18,10 +31,21 @@ class MockData {
         user.userName.trim().isEmpty ? '회원님' : '${user.userName.trim()}님';
     final dm = s.dayMaster.isEmpty ? '갑' : s.dayMaster;
     final dmEl = stemElements[dm] ?? '목';
-    final partial = s.hourUnknown || s.hasBoundaryWarning;
+    final partial = s.hourUnknown ||
+        user.hasUnresolvedBoundary ||
+        (partner != null &&
+            (partner.partnerBirthDate != null ||
+                (partner.partnerDayPillar?.isNotEmpty ?? false)) &&
+            (partner.toSaju().hourUnknown || partner.hasUnresolvedBoundary));
     final confStatus = partial ? ConfidenceStatus.partial : ConfidenceStatus.ok;
     final confTag = partial ? 'MEDIUM(보통)' : 'HIGH(높음)';
-    final kRules = partial ? 'K04, K05, K06, K08, K09, K10' : 'K04, K06, K09, K10';
+    final kRules =
+        partial ? 'K04, K05, K06, K08, K09, K10' : 'K04, K06, K09, K10';
+
+    final kst = SajuCalculator.nowKst();
+    final curYear = kst.year;
+    final seunYear = SajuCalculator.activeSeunYear(kst);
+    final curSeun = SajuCalculator.seunPillarOfYear(seunYear);
 
     final stemTrait = _dayMasterTrait(dm);
     final elMap = s.sixCharElements;
@@ -48,12 +72,12 @@ class MockData {
 
 현실과 일터에서는 책임감이 강해 한 번 맡은 일은 끝까지 해내지만, 정작 본인이 지치고 있다는 신호는 뒤늦게 알아채는 경우가 많아요. ${richEls.isNotEmpty ? '특히 사주 구조상 ${richEls.join('·')} 기운이 뚜렷하게 힘을 쓰고 있어 몰입할 때의 폭발력이 크지만, ' : ''}${zeroEls.isNotEmpty ? '상대적으로 ${zeroEls.join('·')} 기운이 비어 있는 구간에서는 완벽주의 때문에 결정을 미루거나 혼자 속앓이를 하기 쉽습니다.' : '에너지가 한쪽으로 쏠릴 때 체력 소모가 빨라질 수 있습니다.'}
 
-올해 2026년 병오(丙午)년 흐름은 $callName의 숨어 있던 표현력과 활동 반경을 밖으로 강하게 끌어내는 시기예요. 새로운 제안이나 환경 변화가 들어올 가능성이 높은데, 이때 조급하게 속도를 내기보다 내 체력과페이스부터 지키는 것이 올해 성패를 가릅니다.${s.hourUnknown ? '\n\n참고로 현재 출생시간이 입력되지 않아 시주를 제외한 3주 6글자 기준으로 분석해 드렸어요. 정확한 출생시간을 확인해 시주까지 더하면 말년 운과 세부 진로 적합도를 한층 더 정밀하게 보실 수 있습니다.' : ''}''';
+올해 $curYear년 $curSeun년 흐름은 $callName의 숨어 있던 표현력과 활동 반경을 밖으로 끌어내는 시기예요. 새로운 제안이나 환경 변화가 들어올 가능성이 높은데, 이때 조급하게 속도를 내기보다 내 체력과 페이스부터 지키는 것이 올해 성패를 가릅니다.${s.hourUnknown ? '\n\n참고로 현재 출생시간이 입력되지 않아 시주를 제외한 3주 6글자 기준으로 분석해 드렸어요. 정확한 출생시간을 확인해 시주까지 더하면 말년 운과 세부 진로 적합도를 한층 더 정밀하게 보실 수 있습니다.' : ''}''';
 
         return AnalysisResult(
           resultTitle: hasQ
               ? '$callName의 질문 맞춤형 사주 브리핑'
-              : '$callName의 타고난 중심과 2026년 흐름 브리핑',
+              : '$callName의 타고난 중심과 $curYear년 흐름 브리핑',
           keyPoint: hasQ
               ? '"$q"에 대한 해답은 완벽주의를 내려놓고 내 기준에 맞는 핵심 1가지에 집중하는 것입니다.'
               : '내 기준이 설 때 가장 강해지며, 올해는 완벽주의를 내려놓고 선택과 집중을 할 때 길이 열립니다.',
@@ -61,7 +85,7 @@ class MockData {
           briefingBody: body,
           resultSummary: hasQ
               ? ''
-              : '$callName은 $stemTrait 기질을 바탕으로 스스로 방향을 정할 때 큰 성취를 만드는 구조입니다. 올해 병오년에는 활동 폭이 넓어지는 만큼 오버페이스를 줄이는 것이 핵심입니다.',
+              : '$callName은 $stemTrait 기질을 바탕으로 스스로 방향을 정할 때 큰 성취를 만드는 구조입니다. 올해 $curSeun년에는 활동 폭이 넓어지는 만큼 오버페이스를 줄이는 것이 핵심입니다.',
           confidenceStatus: confStatus,
           goodPoints: [
             '스스로 납득한 목표에는 끝까지 파고드는 높은 몰입도와 책임감을 지니고 있습니다.',
@@ -69,7 +93,7 @@ class MockData {
           ],
           riskPoints: [
             '혼자 완벽하게 준비하려다 타이밍을 놓치거나, 피로가 쌓여도 내색하지 못해 번아웃이 올 수 있습니다.',
-            '올해 강한 불(火) 기운의 영향으로 마음이 급해지거나 성급한 결론을 내리지 않도록 템포 조절이 필요합니다.',
+            '올해 세운 변화의 흐름 속에서 마음이 급해지거나 성급한 결론을 내리지 않도록 템포 조절이 필요합니다.',
           ],
           actionItems: [
             '이번 달 해야 할 일 중 가장 중요한 핵심 1가지만 남기고 나머지는 과감히 순서를 미루세요.',
@@ -182,6 +206,7 @@ $callName의 사주 원국을 보면 $stemTrait 에너지가 중심을 잡고 �
           '상대방의 정확한 생년월일(양력/음력 여부)을 먼저 확인해 보세요.',
           '만세력 캡처나 사주 글자를 알고 계신다면 STEP 2 명식 확인 화면에서 직접 입력하실 수 있습니다.',
         ],
+        confidenceStatus: ConfidenceStatus.hold,
         auditFooter: '[적용 기준: K04, K08 | 확신도: LOW(낮음)]',
         holdReason: comp.holdReason,
       );
@@ -193,19 +218,31 @@ $callName의 사주 원국을 보면 $stemTrait 에너지가 중심을 잡고 �
     final pName = (partner == null || partner.partnerName.trim().isEmpty)
         ? '상대분'
         : partner.partnerName.trim();
+    final pairLabel =
+        '$myName${_andParticle(myName)} $pName${_topicParticle(pName)}';
+
+    final kst = SajuCalculator.nowKst();
+    final curYear = kst.year;
+    final seunYear = SajuCalculator.activeSeunYear(kst);
+    final curSeun = SajuCalculator.seunPillarOfYear(seunYear);
 
     final summaryBlock = comp.toK07SummaryBlock();
-    final confLabel = comp.hourIncluded ? 'HIGH(높음)' : 'MEDIUM(보통)';
+    final isPartial = !comp.hourIncluded ||
+        (user?.hasUnresolvedBoundary ?? false) ||
+        (partner?.hasUnresolvedBoundary ?? false);
+    final confStatus =
+        isPartial ? ConfidenceStatus.partial : ConfidenceStatus.ok;
+    final confLabel = isPartial ? 'MEDIUM(보통)' : 'HIGH(높음)';
     final footer =
         '[적용 기준: K04, K06, K07-R3, K08, K09, K10 | 확신도: $confLabel]';
 
     final signalIntro = switch (comp.signalColor) {
       SignalColor.green =>
-        '결론부터 말씀드리면, $myName과 $pName은 서로의 기질과 현실 리듬이 안정적으로 맞물리는 초록불(GREEN) 궁합이에요. 억지로 애쓰지 않아도 자연스럽게 호흡이 맞고 서로에게 든든한 내 편이 되어줄 수 있는 구조입니다.',
+        '결론부터 말씀드리면, $pairLabel 서로의 기질과 현실 리듬이 안정적으로 맞물리는 초록불(GREEN) 궁합이에요. 억지로 애쓰지 않아도 자연스럽게 호흡이 맞고 서로에게 든든한 내 편이 되어줄 수 있는 구조입니다.',
       SignalColor.yellow =>
-        '결론부터 말씀드리면, $myName과 $pName은 서로를 끌어당기는 매력과 현실적인 온도차가 함께 존재하는 노란불(YELLOW) 궁합이에요. 기본적인 인연의 힘은 충분하지만, 갈등이 생겼을 때 푸는 방식이 달라서 대화 규칙을 맞춰가는 것이 핵심입니다.',
+        '결론부터 말씀드리면, $pairLabel 서로를 끌어당기는 매력과 현실적인 온도차가 함께 존재하는 노란불(YELLOW) 궁합이에요. 기본적인 인연의 힘은 충분하지만, 갈등이 생겼을 때 푸는 방식이 달라서 대화 규칙을 맞춰가는 것이 핵심입니다.',
       SignalColor.red =>
-        '결론부터 말씀드리면, $myName과 $pName은 타고난 생활 리듬과 감정 처리 방식이 정면으로 부딪히기 쉬운 빨간불(RED) 궁합이에요. 서로 다른 매력에 강하게 끌릴 수는 있지만, 오래 함께하려면 자존심 싸움을 피하는 의식적인 거리 조절이 꼭 필요합니다.',
+        '결론부터 말씀드리면, $pairLabel 타고난 생활 리듬과 감정 처리 방식이 정면으로 부딪히기 쉬운 빨간불(RED) 궁합이에요. 서로 다른 매력에 강하게 끌릴 수는 있지만, 오래 함께하려면 자존심 싸움을 피하는 의식적인 거리 조절이 꼭 필요합니다.',
       SignalColor.gray => '판정 보류 상태입니다.',
     };
 
@@ -223,7 +260,7 @@ ${comp.itemFormulas['C. 부족한 부분 보완'] ?? ''}
 ${comp.itemFormulas['D. 생활과 장기 안정성'] ?? ''}
 가까워질수록 내 기준을 상대에게도 당연하게 기대하기 쉬워요. 한쪽은 즉시 대화로 결론을 내고 싶어 하는 반면 다른 한쪽은 혼자 생각을 정리할 시간이 필요할 때, 이를 '애정이 식었다'거나 '나를 무시한다'고 오해하면 불필요한 감정 소모가 커집니다.
 
-**2026년 병오년 관계 조언 및 시너지 전략**
+**$curYear년 $curSeun년 관계 조언 및 시너지 전략**
 올해는 주변 일정이나 환경 변화가 빨라지면서 사소한 말투 하나로 자존심 마찰이 생기기 쉬운 시기입니다. 갈등이 올라올 때는 누가 맞는지 따지기보다 "지금 우리 둘 다 지쳐 있으니 내일 다시 이야기하자"라고 먼저 숨 고르기 신호를 주는 쪽이 관계의 진짜 주도권을 쥐게 됩니다.${comp.boundaryShiftNotice != null ? '\n\n※ ${comp.boundaryShiftNotice}' : ''}''';
 
     return CompatResult(
@@ -236,11 +273,12 @@ ${comp.itemFormulas['D. 생활과 장기 안정성'] ?? ''}
       briefingBody: body,
       goodParts: _goodFromFacts(comp),
       riskParts: _riskFromFacts(comp),
-      finalJudgment: _judgment(comp, myName, pName),
+      finalJudgment: _judgment(comp, pairLabel),
       actionItems: const [
         '서운한 감정이 올라올 때는 추측해서 단정 짓지 말고, 내가 바라는 행동을 구체적인 한 문장으로 요청하세요.',
         '갈등 상황에서 대화가 길어지면 30분~하루 정도 생각 정리 시간을 갖기로 두 사람만의 타임아웃 규칙을 정해두세요.',
       ],
+      confidenceStatus: confStatus,
       auditFooter: footer,
       holdReason: null,
       boundaryShiftNotice: comp.boundaryShiftNotice,
@@ -258,7 +296,20 @@ ${comp.itemFormulas['D. 생활과 장기 안정성'] ?? ''}
     final callName =
         user.userName.trim().isEmpty ? '회원님' : '${user.userName.trim()}님';
     final q = followUpQuestion.trim();
-    final conf = s.hourUnknown ? 'MEDIUM(보통)' : 'HIGH(높음)';
+    final shouldDowngrade = s.hourUnknown ||
+        user.hasUnresolvedBoundary ||
+        (partner != null &&
+            (partner.partnerBirthDate != null ||
+                (partner.partnerDayPillar?.isNotEmpty ?? false)) &&
+            (partner.toSaju().hourUnknown || partner.hasUnresolvedBoundary)) ||
+        (comp != null && !comp.hourIncluded);
+    final conf = shouldDowngrade ? 'MEDIUM(보통)' : 'HIGH(높음)';
+
+    final kst = SajuCalculator.nowKst();
+    final curYear = kst.year;
+    final nextYear = curYear + 1;
+    final curCalSeun = SajuCalculator.seunPillarOfYear(curYear);
+    final nextCalSeun = SajuCalculator.seunPillarOfYear(nextYear);
 
     if (q.contains('한 줄') || q.contains('짧게') || q.contains('결론만')) {
       return ChatTurn(
@@ -288,12 +339,12 @@ ${s.toDetailedSlotText(gender: user.gender)}
       return ChatTurn(
         role: 'assistant',
         text: '''
-결론부터 말씀드리면, **올해(2026 병오년)가 판을 벌이고 방향을 전환하는 시기**라면, **내년(2027 정미년)은 올해 벌인 일을 실속 있게 내 것으로 굳히는 정착의 시기**입니다.
+결론부터 말씀드리면, **올해($curYear $curCalSeun년)가 판을 벌이고 방향을 전환하는 시기**라면, **내년($nextYear $nextCalSeun년)은 올해 벌인 일을 실속 있게 내 것으로 굳히는 정착의 시기**입니다.
 
-**2026년 병오(丙午)년 흐름 — 확장과 속도 조절**
-강한 화(火) 기운이 들어와 주변 환경이 빠르게 움직이고 새로운 제안이나 인간관계 자극이 많아집니다. 기회는 넓어지지만 조급해지기 쉬워 체력과 감정 소모를 관리해야 합니다.
+**$curYear년 $curCalSeun년 흐름 — 확장과 속도 조절**
+세운의 흐름이 빠르게 움직이면서 새로운 제안이나 인간관계 자극이 많아집니다. 기회는 넓어지지만 조급해지기 쉬워 체력과 감정 소모를 관리해야 합니다.
 
-**2027년 정미(丁未)년 흐름 — 내실과 안정화**
+**$nextYear년 $nextCalSeun년 흐름 — 내실과 안정화**
 들뜬 에너지가 한층 차분해지면서, 실질적인 문서·자격·계약이나 관계의 안정감을 다지기에 훨씬 유리해집니다. 큰 결정이나 장기 계약은 올해 충분히 검토하고 내년에 확정 짓는 흐름이 가장 안전합니다.''',
         auditFooter: '[적용 기준: K03, K04, K06, K09, K10 | 확신도: $conf]',
       );
@@ -368,14 +419,14 @@ $callName은 마음이 흔들릴 때일수록 혼자 머릿속으로만 시뮬�
         : risk;
   }
 
-  static String _judgment(CompatComputation c, String myName, String pName) {
+  static String _judgment(CompatComputation c, String pairLabel) {
     switch (c.signalColor) {
       case SignalColor.green:
-        return '$myName과 $pName은 K07-R3 기준 ${c.compatibilityScore}점(초록불)으로 중심축과 오행 균형이 탄탄합니다. 서로의 다름을 인정하고 고마움을 자주 표현할수록 오래 안정감을 누릴 관계입니다.';
+        return '$pairLabel K07-R3 기준 ${c.compatibilityScore}점(초록불)으로 중심축과 오행 균형이 탄탄합니다. 서로의 다름을 인정하고 고마움을 자주 표현할수록 오래 안정감을 누릴 관계입니다.';
       case SignalColor.yellow:
-        return '$myName과 $pName은 K07-R3 기준 ${c.compatibilityScore}점(노란불)으로 끌림과 보완성이 분명하지만, 갈등 시 대화 템포 조절이 필요한 관계입니다. 서운함을 쌓아두지 않는 소통 규칙이 핵심입니다.';
+        return '$pairLabel K07-R3 기준 ${c.compatibilityScore}점(노란불)으로 끌림과 보완성이 분명하지만, 갈등 시 대화 템포 조절이 필요한 관계입니다. 서운함을 쌓아두지 않는 소통 규칙이 핵심입니다.';
       case SignalColor.red:
-        return '$myName과 $pName은 K07-R3 기준 ${c.compatibilityScore}점(빨간불)으로 생활 리듬이나 자존심 충돌이 나타날 수 있는 구조입니다. 서로를 바꾸려 하기보다 적정한 개인 공간과 대화 예절을 지키는 노력이 필요합니다.';
+        return '$pairLabel K07-R3 기준 ${c.compatibilityScore}점(빨간불)으로 생활 리듬이나 자존심 충돌이 나타날 수 있는 구조입니다. 서로를 바꾸려 하기보다 적정한 개인 공간과 대화 예절을 지키는 노력이 필요합니다.';
       case SignalColor.gray:
         return '판정 보류';
     }

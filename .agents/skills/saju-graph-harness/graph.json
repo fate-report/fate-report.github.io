@@ -1,0 +1,137 @@
+{
+  "name": "fate-report-verification-graph-v2",
+  "version": "2.0.0",
+  "description": "Fate Report 솔직한(Zero-BS) 그래프 엔지니어링 검증 하네스 — 문자열 includes() 눈속임을 배제하고, 라이브 코드 파싱 실행 오라클(Stage 0) -> 4인 독립 블라인드 전문 감사(Stage 1) -> 적대적 교차 반증 및 경계 충돌 심판(Stage 2) -> 증거 해시 고정 최종 결론(Stage 3) DAG를 강제한다.",
+  "state_dir": ".agents/skills/saju-graph-harness/.state",
+  "output_dir": "audit-output",
+  "nodes": [
+    {
+      "id": "oracle_exec",
+      "stage": 0,
+      "kind": "oracle",
+      "title": "라이브 코드 파싱 & 결정론적 전수 실행 오라클 (Zero-BS Behavioral Oracle)",
+      "needs": [],
+      "watch_files": [
+        "lib/manseryeok/birth_place.dart",
+        "lib/manseryeok/dst_correction.dart",
+        "lib/manseryeok/ganzhi.dart",
+        "lib/manseryeok/lunar_converter.dart",
+        "lib/manseryeok/saju_calculator.dart",
+        "lib/manseryeok/saju_explainer.dart",
+        "lib/manseryeok/solar_term_table.dart",
+        "lib/manseryeok/solar_terms.dart",
+        "lib/compat/relations.dart",
+        "lib/compat/compat_engine.dart",
+        "lib/models/models.dart",
+        "lib/screens/input_screen.dart",
+        "lib/screens/result_screen.dart",
+        "lib/services/ai_service.dart",
+        "lib/services/input_draft.dart",
+        "lib/services/prompt_builder.dart",
+        "functions/api/analyze.js",
+        "design-lab/tests/stage2/question_rules.dart"
+      ],
+      "output": ".agents/skills/saju-graph-harness/.state/oracle_evidence.json"
+    },
+    {
+      "id": "node_a_search_input",
+      "stage": 1,
+      "kind": "specialist",
+      "role": "search-input-auditor",
+      "title": "출생지 검색 · 시간/음력 입력 · 임시저장 독립 감사관",
+      "needs": ["oracle_exec"],
+      "scope_files": [
+        "lib/manseryeok/birth_place.dart",
+        "lib/screens/input_screen.dart",
+        "lib/services/input_draft.dart",
+        "lib/services/input_draft_web.dart",
+        "lib/manseryeok/lunar_converter.dart"
+      ],
+      "output": "audit-output/stage1_node_a_search_input.json",
+      "min_verified_checks": 5
+    },
+    {
+      "id": "node_b_manseryeok",
+      "stage": 1,
+      "kind": "specialist",
+      "role": "manseryeok-chart-auditor",
+      "title": "만세력 · 명식(4주8글자) · 음력/윤달 · 절기/DST/자오선 · 대운 정량 감사관",
+      "needs": ["oracle_exec"],
+      "scope_files": [
+        "lib/manseryeok/saju_calculator.dart",
+        "lib/manseryeok/solar_terms.dart",
+        "lib/manseryeok/solar_term_table.dart",
+        "lib/manseryeok/lunar_converter.dart",
+        "lib/manseryeok/dst_correction.dart",
+        "lib/manseryeok/ganzhi.dart",
+        "lib/manseryeok/saju_explainer.dart"
+      ],
+      "output": "audit-output/stage1_node_b_manseryeok.json",
+      "min_verified_checks": 6
+    },
+    {
+      "id": "node_c_compat_rules",
+      "stage": 1,
+      "kind": "specialist",
+      "role": "compat-rules-auditor",
+      "title": "궁합 K07-R3 · 합충형해파 · 리모델링 질문 5규칙 수식 감사관",
+      "needs": ["oracle_exec"],
+      "scope_files": [
+        "lib/compat/compat_engine.dart",
+        "lib/compat/relations.dart",
+        "design-lab/tests/stage2/question_rules.dart",
+        "lib/manseryeok/ganzhi.dart"
+      ],
+      "output": "audit-output/stage1_node_c_compat_rules.json",
+      "min_verified_checks": 5
+    },
+    {
+      "id": "node_d_ai_system",
+      "stage": 1,
+      "kind": "specialist",
+      "role": "ai-system-result-auditor",
+      "title": "AI 프록시 · 프롬프트 · JEV 사후검증기 · 결과 렌더링 감사관",
+      "needs": ["oracle_exec"],
+      "scope_files": [
+        "functions/api/analyze.js",
+        "lib/services/ai_service.dart",
+        "lib/services/prompt_builder.dart",
+        "lib/models/models.dart",
+        "lib/screens/result_screen.dart",
+        "lib/services/mock_data.dart",
+        "scripts/harness_verify.js"
+      ],
+      "output": "audit-output/stage1_node_d_ai_system.json",
+      "min_verified_checks": 5
+    },
+    {
+      "id": "node_stage2_debate",
+      "stage": 2,
+      "kind": "cross_critique",
+      "role": "adversarial-cross-critic",
+      "title": "Stage 2 적대적 교차 반증 · 오탐 제거 · 경계 상호작용 심판관",
+      "needs": [
+        "node_a_search_input",
+        "node_b_manseryeok",
+        "node_c_compat_rules",
+        "node_d_ai_system"
+      ],
+      "edges": [
+        "node_a_search_input <-> node_b_manseryeok (출생지 검색/시간/음력 입력 -> 진태양시·절기·일주/시주 변환 경계)",
+        "node_b_manseryeok <-> node_c_compat_rules (수동 명식 수정·시주 미상·6글자/8글자 오행 -> 궁합 K07-R3·질문 5규칙 경계)",
+        "node_b_manseryeok/node_c_compat_rules <-> node_d_ai_system (코드 확정 명식/점수/시점 락 -> 프롬프트·프록시·JEV·결과 UI 정합성 경계)"
+      ],
+      "output": "audit-output/stage2_cross_critique.json"
+    },
+    {
+      "id": "node_stage3_synthesis",
+      "stage": 3,
+      "kind": "synthesis",
+      "role": "graph-chair-synthesizer",
+      "title": "Stage 3 의장 최종 통합 결론 및 검증 리포트 확정",
+      "needs": ["node_stage2_debate"],
+      "output": "audit-output/VERIFIED_FINDINGS.json",
+      "report_md": "audit-output/VERIFICATION_REPORT.md"
+    }
+  ]
+}

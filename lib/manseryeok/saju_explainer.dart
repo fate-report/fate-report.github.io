@@ -51,7 +51,7 @@ class SajuEasySummary {
 }
 
 class SijinPreview {
-  final String sijinLabel; // 예: '신시(申時)' 또는 '야자시(夜子時)'
+  final String sijinLabel; // 예: '신시(申時)' 또는 '조자시(早子時)' / '야자시(夜子時)'
   final String adjustedTimeText; // 예: '15:48'
   final String note; // 예: '서울 진태양시(-32분) 반영 시 약 15:48'
   final bool crossedToPrevDay;
@@ -196,16 +196,16 @@ class SajuExplainer {
     if (topEls.length == 1) {
       final topKey = topEls.first.key;
       buf.write(
-        '${_elementNoun[topKey]}($maxVal) 기운이 가장 뚜렷해 ${_elementStrengthDesc[topKey]} 강점이에요.',
+        '${_elementNoun[topKey]} 기운($maxVal개)이 가장 뚜렷해 ${_elementStrengthDesc[topKey]} 강점이에요.',
       );
       if (subEls.isNotEmpty) {
         final subNames =
-            subEls.map((e) => '${e.key}(${e.value})').join('·');
+            subEls.map((e) => '${e.key} ${e.value}개').join('·');
         buf.write(' 여기에 $subNames 기운이 함께 뒷받침해 줍니다.');
       }
     } else {
       final topNames =
-          topEls.map((e) => '${_elementNoun[e.key]}(${e.value})').join(' · ');
+          topEls.map((e) => '${_elementNoun[e.key]} ${e.value}개').join(' · ');
       buf.write('$topNames 기운이 나란히 중심을 이루고 있어요.');
     }
 
@@ -332,17 +332,24 @@ class SajuExplainer {
     final solarDate = birthDate == null
         ? null
         : SajuCalculator.resolveSolarBirthDate(birthDate, calendarType);
-    final dstMin = (solarDate != null &&
-            isDst(DateTime(solarDate.year, solarDate.month, solarDate.day,
-                hour24, minute)))
-        ? -60
-        : 0;
+    final rawDt = solarDate == null
+        ? null
+        : DateTime(solarDate.year, solarDate.month, solarDate.day, hour24, minute);
+    final dstApplied = rawDt != null && isDst(rawDt);
+    final dstMin = dstApplied ? -60 : 0;
+    final dstDt = rawDt == null
+        ? null
+        : (dstApplied ? rawDt.subtract(const Duration(hours: 1)) : rawDt);
+    final dstHour = dstDt != null
+        ? dstDt.hour
+        : ((hour24 * 60 + minute + dstMin + 1440) % 1440) ~/ 60;
     final offsetMin = applyLocalTime
-        ? trueSolarOffsetMinutes(placeName, birthDate: solarDate ?? birthDate)
+        ? trueSolarOffsetMinutes(placeName, birthDate: dstDt ?? birthDate)
             .round()
         : 0;
     final rawTotal = hour24 * 60 + minute + dstMin + offsetMin;
     final crossedPrev = rawTotal < 0;
+    final crossedNext = rawTotal >= 1440;
     final wrapped = ((rawTotal % 1440) + 1440) % 1440;
     final adjHour = wrapped ~/ 60;
     final adjMin = wrapped % 60;
@@ -350,10 +357,13 @@ class SajuExplainer {
     final brIdx = ((adjHour + 1) ~/ 2) % 12;
     final br = earthlyBranches[brIdx];
     final brHanja = earthlyBranchesHanja[brIdx];
+    // 엔진(SajuCalculator.calculate)과 100% 동일 기준:
+    // 표준시(dstDt)가 자정 이후(00시대)인데 경도 보정으로 23:xx가 된 경우는 당일 조자시(早子時).
+    final isMidnightJojasi = dstHour == 0 && adjHour == 23;
     String sijinLabel;
-    if (adjHour == 23) {
+    if (adjHour == 23 && !isMidnightJojasi) {
       sijinLabel = '야자시(夜子時)';
-    } else if (adjHour == 0) {
+    } else if (adjHour == 0 || isMidnightJojasi) {
       sijinLabel = '조자시(早子時)';
     } else {
       sijinLabel = '$br시($brHanja時)';
@@ -373,8 +383,12 @@ class SajuExplainer {
       note = dstMin != 0
           ? '서머타임(-60분) 반영 시 $adjText 기준'
           : '표준시 그대로 $adjText 기준';
+    } else if (isMidnightJojasi) {
+      note = '$dstLabel$placeLabel 진태양시($offsetSign) 반영 시 $adjText (자정 이후 · 당일 조자시 적용)';
     } else if (crossedPrev) {
       note = '$dstLabel$placeLabel 진태양시($offsetSign) 반영 시 전날 $adjText';
+    } else if (crossedNext) {
+      note = '$dstLabel$placeLabel 진태양시($offsetSign) 반영 시 다음날 $adjText';
     } else {
       note = '$dstLabel$placeLabel 진태양시($offsetSign) 반영 시 약 $adjText';
     }

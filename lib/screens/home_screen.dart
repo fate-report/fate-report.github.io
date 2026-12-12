@@ -138,7 +138,7 @@ class _HeroSection extends StatelessWidget {
                             weight: FontWeight.w700,
                             color: Colors.white.withValues(alpha: 0.92),
                             letterSpacing: 3.5)
-                          ..copyWith(shadows: _softShadow)),
+                          .copyWith(shadows: _softShadow)),
                   ],
                 ),
                 const Spacer(),
@@ -181,7 +181,7 @@ class _HeroSection extends StatelessWidget {
                         weight: FontWeight.w700,
                         height: 1.4,
                         letterSpacing: -0.3)
-                      ..copyWith(shadows: _softShadow)),
+                      .copyWith(shadows: _softShadow)),
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
@@ -192,7 +192,7 @@ class _HeroSection extends StatelessWidget {
                             weight: FontWeight.w700,
                             height: 1.4,
                             letterSpacing: -0.3)
-                          ..copyWith(shadows: _softShadow)),
+                          .copyWith(shadows: _softShadow)),
                     Text('사주 리포트',
                         style: AppTheme.serif(
                             size: 29,
@@ -200,7 +200,7 @@ class _HeroSection extends StatelessWidget {
                             weight: FontWeight.w700,
                             height: 1.4,
                             letterSpacing: -0.3)
-                          ..copyWith(shadows: _softShadow)),
+                          .copyWith(shadows: _softShadow)),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -210,7 +210,7 @@ class _HeroSection extends StatelessWidget {
                       size: 14.5,
                       color: Colors.white.withValues(alpha: 0.9),
                       height: 1.7)
-                    ..copyWith(shadows: _softShadow),
+                    .copyWith(shadows: _softShadow),
                 ),
                 const SizedBox(height: 26),
                 GradientButton(

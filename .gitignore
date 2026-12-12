@@ -29,3 +29,7 @@ secrets.*
 # 로그
 *.log
 server.log
+
+# 검증 하네스 임시 실행 상태 및 감사 산출물
+.agents/skills/saju-graph-harness/.state/
+audit-output/

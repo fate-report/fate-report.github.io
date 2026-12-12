@@ -60,12 +60,23 @@ void main() {
     expect(gyeongchip2026.day, 5);
   });
 
-  test('음력 평달 및 윤달(1995년 평8월 vs 윤8월) 변환 및 자정 경계 일주·시주 정합성 검산', () {
+  test('한국 표준 음력 평달·윤달(1987·1995·2012·2017) 및 자정 경계 일주·시주 정합성 검산', () {
     final reg1995 = LunarConverter.toSolar(1995, 8, 15, isLeapMonth: false);
     expect(reg1995?.solarDate, DateTime(1995, 9, 9));
 
     final leap1995 = LunarConverter.toSolar(1995, 8, 15, isLeapMonth: true);
     expect(leap1995?.solarDate, DateTime(1995, 10, 9));
+
+    // 한국 표준(KST) 음력 기준: 1987-07-01(초하루 8/24), 2012-03-01윤(4/21), 2017-05-01윤(6/24)
+    expect(LunarConverter.toSolar(1987, 7, 1)?.solarDate, DateTime(1987, 8, 24));
+    expect(
+      LunarConverter.toSolar(2012, 3, 1, isLeapMonth: true)?.solarDate,
+      DateTime(2012, 4, 21),
+    );
+    expect(
+      LunarConverter.toSolar(2017, 5, 1, isLeapMonth: true)?.solarDate,
+      DateTime(2017, 6, 24),
+    );
 
     // 1988년 서머타임 기간 새벽 00:20 서울 출생 -> 보정 후 전날(7/14) 22:48 해시(경오일 정해시)
     final dstMidnight = SajuCalculator.calculate(
@@ -79,9 +90,40 @@ void main() {
     );
     expect(dstMidnight.dayPillar, '경오');
     expect(dstMidnight.hourPillar, '정해');
+
+    // 1958년(UTC+8:30) 부산(+6분) 23:55 출생 -> 진태양시 다음날 00:01 조자시(일주도 다음날로 이동)
+    final posMidnight = SajuCalculator.calculate(
+      year: 1958,
+      month: 5,
+      day: 1,
+      hour: 23,
+      minute: 55,
+      placeName: '부산',
+      applyLocalTime: true,
+    );
+    final nextDayNoon = SajuCalculator.calculate(
+      year: 1958,
+      month: 5,
+      day: 2,
+      hour: 12,
+      minute: 0,
+      applyLocalTime: false,
+    );
+    expect(posMidnight.dayPillar, nextDayNoon.dayPillar);
+    expect(posMidnight.hourPillar?[1], '자');
+
+    // 고령(85세 이상) 대운이 '초년 대운 진입 전'으로 오표기되지 않는지 검증
+    final elder = SajuCalculator.calculate(
+      year: 1938,
+      month: 5,
+      day: 10,
+      gender: 'male',
+    );
+    expect(elder.daeunSummary.contains('초년 대운 진입 전'), false);
+    expect(elder.daeunSummary.contains('★'), true);
   });
 
-  test('K07-R3 궁합 정량 채점 엔진 및 JEV 코드 사후 검증기 검산', () {
+  test('K07-R3 궁합 정량 채점 엔진(64/54 신호등, -4~+4 시주) 및 JEV 코드 사후 검증기 검산', () {
     final me = SajuCalculator.calculate(
       year: 2000,
       month: 1,
@@ -108,21 +150,30 @@ void main() {
       'confidenceLevel': 'HIGH',
       'resultTitle': '테스트',
       'keyPoint': '핵심',
-      'briefingBody': '올해 2024년 갑진년 흐름은 좋습니다.',
+      'briefingBody': '올해 2024년(갑진년) 흐름은 좋습니다.',
       'resultSummary': '요약',
-      'auditFooter': '[적용 기준: K04, K09 | 확신도: HIGH(높음)]',
+      'auditFooter': '[적용 기준: K04, K09 | 확신도: HIGH (높음)]',
     }, user: u);
     expect(res.confidenceStatus, ConfidenceStatus.partial);
     expect(res.auditFooter.contains('MEDIUM(보통)'), true);
+    expect(res.auditFooter.contains('(높음)'), false);
     expect(res.briefingBody.contains('2024년'), false);
+    expect(res.briefingBody.contains('갑진년'), false);
   });
 
-  test('PromptBuilder 자유 질문 과녁 타격 및 K01~K10 마스터 엔진 검증', () {
+  test('PromptBuilder 자유 질문 과녁 타격, 입춘 전 시점 분리 및 K01~K10 마스터 엔진 검증', () {
     final sys = PromptBuilder.systemInstruction();
     expect(sys.contains('[K01]'), true);
     expect(sys.contains('[K07-R3]'), true);
     expect(sys.contains('[K09]'), true);
     expect(sys.contains('[K10]'), true);
+
+    // 2027-01-15(입춘 전) 시점 락이 '2027년 병오(丙午)년'으로 연도와 간지를 혼동하지 않는지 검증
+    final preIpchunLock = PromptBuilder.buildTemporalLockBlock(
+      now: DateTime(2027, 1, 15, 12, 0),
+    );
+    expect(preIpchunLock.contains('2027년 병오(丙午)년'), false);
+    expect(preIpchunLock.contains('입춘 전'), true);
 
     final user = UserProfile(
       userName: '지민',
@@ -149,7 +200,7 @@ void main() {
     expect(const FateReportApp(), isA<FateReportApp>());
   });
 
-  test('출생지역 전국 161개 시·군 경도표·별칭 검색·진태양시 보정 검산', () {
+  test('출생지역 전국 161개 시·군 경도표·복합어/자치구/구지명 검색·진태양시 보정 검산', () {
     expect(birthPlaces.length, 161);
     final uniqueNames = birthPlaces.map((p) => p.name).toSet();
     expect(uniqueNames.length, birthPlaces.length);
@@ -159,7 +210,7 @@ void main() {
       expect(birthPlaceGroups.contains(p.group), true);
     }
 
-    // 기존 16개 도시 100% 하위 호환 및 접미사·별칭·동명 구분 검증
+    // 기존 16개 도시 100% 하위 호환 및 접미사·복합어·자치구·구지명·동명 구분 검증
     expect(findBirthPlace('서울')?.longitude, closeTo(126.978, 0.001));
     expect(findBirthPlace('수원시')?.name, '수원');
     expect(findBirthPlace('양구')?.name, '양구');
@@ -170,6 +221,15 @@ void main() {
     expect(findBirthPlace('분당')?.name, '성남');
     expect(findBirthPlace('마산')?.name, '창원');
     expect(findBirthPlace('성남')?.matchesQuery('판교'), true);
+
+    // 신규 복합어·도명 전체·자치구·구지명 검색 검증
+    expect(findBirthPlace('경기도 용인시')?.name, '용인');
+    expect(findBirthPlace('서울 강남구')?.name, '서울');
+    expect(findBirthPlace('해운대구')?.name, '부산');
+    expect(findBirthPlace('여천')?.name, '여수');
+    expect(findBirthPlace('삼천포')?.name, '사천');
+    expect(findBirthPlace('충청남도 천안')?.name, '천안');
+    expect(findBirthPlace('용인')?.matchesQuery('경기도 용인시'), true);
 
     // 동서 경도차에 따른 진태양시 보정 순서 검증 (울릉 > 포항 > 서울 > 신안)
     final ulleung = trueSolarOffsetMinutes('울릉');
@@ -199,7 +259,7 @@ void main() {
     expect(easy.dayMasterBadge.contains('무토'), true);
     expect(easy.dayMasterStory.startsWith('주용욱님은'), true);
     expect(easy.elementScopeLabel, '4주 8글자 기준');
-    expect(easy.elementStory.contains('흙(토)(3)'), true);
+    expect(easy.elementStory.contains('흙(토) 기운(3개)'), true);
     expect(easy.elementStory.contains('나무(목)'), true);
     expect(easy.currentDaeunBadge, isNotNull);
     expect(easy.daeunTimeline.isNotEmpty, true);
@@ -217,7 +277,7 @@ void main() {
       true,
     );
 
-    // 12시진 및 진태양시 자정 경계 프리뷰 검증
+    // 12시진 및 진태양시 자정 경계 프리뷰 검증 (00:15 서울 = 조자시, 23:45 서울 = 야자시)
     final afternoon = SajuExplainer.describeSijin(
       hour24: 16,
       minute: 20,
@@ -228,13 +288,22 @@ void main() {
     expect(afternoon.adjustedTimeText, '15:48');
     expect(afternoon.crossedToPrevDay, false);
 
-    final midnightWrap = SajuExplainer.describeSijin(
+    final joJasi = SajuExplainer.describeSijin(
       hour24: 0,
       minute: 15,
       placeName: '서울',
       applyLocalTime: true,
     );
-    expect(midnightWrap.crossedToPrevDay, true);
-    expect(midnightWrap.sijinLabel, '야자시(夜子時)');
+    expect(joJasi.crossedToPrevDay, true);
+    expect(joJasi.sijinLabel, '조자시(早子時)');
+
+    final yaJasi = SajuExplainer.describeSijin(
+      hour24: 23,
+      minute: 45,
+      placeName: '서울',
+      applyLocalTime: true,
+    );
+    expect(yaJasi.crossedToPrevDay, false);
+    expect(yaJasi.sijinLabel, '야자시(夜子時)');
   });
 }

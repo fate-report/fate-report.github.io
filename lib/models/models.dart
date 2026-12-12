@@ -169,26 +169,50 @@ enum ConfidenceStatus { ok, partial, hold }
 
 /// 코드 레벨 4인 JEV 하네스 사후 검증기 (Post-Validator)
 class JevHarnessValidator {
-  /// 이스케이프된 줄바꿈(\\n), 마크다운 헤더(###), 과거 연도 환각('올해 2024년' 등)을 정제
+  /// 이스케이프된 줄바꿈(\\n), 마크다운 헤더(###), 과거 연도 환각('올해 2024년(갑진년)' 등)을 정제
   static String sanitizeText(String raw) {
     if (raw.isEmpty) return '';
     final kst = SajuCalculator.nowKst();
     final curY = kst.year;
     final sajuY = SajuCalculator.activeSeunYear(kst);
-    final curGanji = SajuCalculator.seunPillarOfYear(sajuY);
+    final curCalGanji = SajuCalculator.seunPillarOfYear(curY);
+    final curSeunGanji = SajuCalculator.seunPillarOfYear(sajuY);
+    final yearDesc = (sajuY == curY)
+        ? '$curY년 $curCalGanji년'
+        : '$curY년(입춘 전 $sajuY년 $curSeunGanji 세운)';
 
     var s = raw
         .replaceAll(r'\n\n', '\n\n')
         .replaceAll(r'\n', '\n')
         .replaceAll('\r\n', '\n');
 
-    // 하네스 1: '올해 2024년(갑진년)' / '올해 2025년(을사년)' 과거 시점 오기 자동 교정
-    s = s.replaceAll(
-      RegExp(r'올해\s*\(?\s*202[45]년?\s*(갑진년|을사년)?\s*\)?'),
-      '올해($curY년 $curGanji년)',
+    // 하네스 1: '올해 2024년(갑진년)' / '올해는 2025년(을사년)' / '올해(을사년)' 등 과거 시점 오기 자동 교정
+    s = s.replaceAllMapped(
+      RegExp(
+        r'올해(는|의|인)?\s*\(?\s*202[45]년?(?:\s*\(?\s*(?:갑진|을사|甲辰|乙巳)(?:\s*\((?:甲辰|乙巳)\))?년?\s*\)?)?\s*\)?',
+      ),
+      (m) {
+        final josa = m.group(1) ?? '';
+        if (josa == '는' || josa == '인') return '올해$josa $yearDesc';
+        if (josa == '의') return '올해($yearDesc)의';
+        return '올해($yearDesc)';
+      },
+    );
+    s = s.replaceAllMapped(
+      RegExp(
+        r'올해(는|의|인)?\s*\(?\s*(?:갑진|을사|甲辰|乙巳)(?:\s*\((?:甲辰|乙巳)\))?년\s*\)?',
+      ),
+      (m) {
+        final josa = m.group(1) ?? '';
+        if (josa == '는' || josa == '인') return '올해$josa $yearDesc';
+        if (josa == '의') return '올해($yearDesc)의';
+        return '올해($yearDesc)';
+      },
     );
     s = s.replaceAll(
-      RegExp(r'202[45]년\s*올해'),
+      RegExp(
+        r'202[45]년?(?:\s*\(?\s*(?:갑진|을사|甲辰|乙巳)(?:\s*\((?:甲辰|乙巳)\))?년?\s*\)?)?\s*올해',
+      ),
       '$curY년 올해',
     );
     return s.trim();
@@ -218,10 +242,13 @@ class JevHarnessValidator {
     var footer = rawFooter.trim();
     if (footer.isEmpty) {
       footer = '[적용 기준: $rulesText | 확신도: $confLabel]';
-    } else if (shouldDowngradeToMedium && footer.contains('HIGH')) {
+    } else if (shouldDowngradeToMedium) {
       footer = footer
-          .replaceAll('HIGH(높음)', 'MEDIUM(보통)')
-          .replaceAll('HIGH', 'MEDIUM(보통)');
+          .replaceAll(
+            RegExp(r'HIGH\s*(?:\(\s*높음\s*\))?', caseSensitive: false),
+            'MEDIUM(보통)',
+          )
+          .replaceAll(RegExp(r'확신도\s*:\s*높음'), '확신도: MEDIUM(보통)');
     }
     return (status, footer);
   }
@@ -288,10 +315,15 @@ class AnalysisResult {
     }
 
     final shouldDowngrade = (user != null &&
-            (user.birthTimeUnknown || user.hasUnresolvedBoundary)) ||
+            (user.birthTimeUnknown ||
+                user.toSaju().hourUnknown ||
+                user.hasUnresolvedBoundary)) ||
         (partner != null &&
-            partner.partnerBirthDate != null &&
-            (partner.partnerBirthTimeUnknown || partner.hasUnresolvedBoundary));
+            (partner.partnerBirthDate != null ||
+                (partner.partnerDayPillar?.isNotEmpty ?? false)) &&
+            (partner.partnerBirthTimeUnknown ||
+                partner.toSaju().hourUnknown ||
+                partner.hasUnresolvedBoundary));
 
     final (enforcedConf, enforcedFooter) =
         JevHarnessValidator.enforceConfidenceAndFooter(
@@ -316,6 +348,7 @@ class AnalysisResult {
         .map(JevHarnessValidator.sanitizeText)
         .where((s) => s.isNotEmpty)
         .toList();
+    final rawWarning = (j['warningMessage'] ?? '').toString().trim();
 
     return AnalysisResult(
       resultTitle: JevHarnessValidator.sanitizeText(
@@ -341,7 +374,8 @@ class AnalysisResult {
       ),
       actionItems: actions,
       auditFooter: enforcedFooter,
-      warningMessage: (j['warningMessage'] ?? AppCopy.commonNotice).toString(),
+      warningMessage:
+          rawWarning.isNotEmpty ? rawWarning : AppCopy.commonNotice,
       jevLock: jevLockStr,
     );
   }
@@ -364,6 +398,7 @@ class CompatResult {
   final String finalJudgment;
   final String actionTitle;
   final List<String> actionItems;
+  final ConfidenceStatus confidenceStatus;
   final String auditFooter;
   final String? holdReason;
   final String? boundaryShiftNotice;
@@ -385,6 +420,7 @@ class CompatResult {
     required this.finalJudgment,
     this.actionTitle = '지금 바로 해볼 현실 전략',
     required this.actionItems,
+    this.confidenceStatus = ConfidenceStatus.ok,
     this.auditFooter = '[적용 기준: K04, K06, K07-R3, K08, K09 | 확신도: HIGH(높음)]',
     required this.holdReason,
     this.boundaryShiftNotice,

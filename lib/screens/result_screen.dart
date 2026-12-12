@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../models/models.dart';
 import '../services/ai_service.dart';
 import '../compat/compat_engine.dart';
+import '../manseryeok/saju_calculator.dart';
 import 'capture_helper.dart';
 
 class ResultScreen extends StatefulWidget {
@@ -438,7 +439,7 @@ class _ResultScreenState extends State<ResultScreen> {
             Icons.warning_amber_rounded,
           ),
         if (r.riskParts.isNotEmpty) const SizedBox(height: 12),
-        if (r.finalJudgment.isNotEmpty) ...[
+        if (r.finalJudgment.isNotEmpty && widget.userQuestion.trim().isEmpty) ...[
           _keyResultCard('핵심 결론 및 관계 운영 방향', '', r.finalJudgment),
           const SizedBox(height: 12),
         ],
@@ -449,12 +450,7 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           const SizedBox(height: 12),
         ],
-        _auditFooterCard(
-          r.auditFooter,
-          r.auditFooter.contains('HIGH')
-              ? ConfidenceStatus.ok
-              : ConfidenceStatus.partial,
-        ),
+        _auditFooterCard(r.auditFooter, r.confidenceStatus),
         const SizedBox(height: 12),
         _noticeCard(AppCopy.compatNotice),
       ],
@@ -480,7 +476,7 @@ class _ResultScreenState extends State<ResultScreen> {
                   size: 18, color: AppColors.accent),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(headerTitle,
+                child: Text(_stripBoldMarkers(headerTitle),
                     style: GoogleFonts.notoSerifKr(
                       fontSize: 16.5,
                       fontWeight: FontWeight.w700,
@@ -531,12 +527,12 @@ class _ResultScreenState extends State<ResultScreen> {
     );
 
     final spans = <TextSpan>[];
-    final regex = RegExp(r'\*\*(.+?)\*\*');
+    final regex = RegExp(r'\*\*(.+?)\*\*', dotAll: true);
     int lastEnd = 0;
     for (final match in regex.allMatches(rawLine)) {
       if (match.start > lastEnd) {
         spans.add(TextSpan(
-          text: rawLine.substring(lastEnd, match.start),
+          text: rawLine.substring(lastEnd, match.start).replaceAll('**', ''),
           style: baseStyle,
         ));
       }
@@ -558,7 +554,7 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
-  Widget _renderParagraph(String para, {bool isLeadParagraph = false}) {
+  Widget _renderParagraph(String para, {bool isLeadParagraph = false, double fontSize = 14.8}) {
     // [궁합 정량 요약: ...] 블록은 강조 박스로 렌더링
     if (para.startsWith('[궁합 정량 요약')) {
       return Container(
@@ -570,7 +566,7 @@ class _ResultScreenState extends State<ResultScreen> {
           border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
         ),
         child: Text(
-          para,
+          _stripBoldMarkers(para),
           style: GoogleFonts.notoSansKr(
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -616,7 +612,7 @@ class _ResultScreenState extends State<ResultScreen> {
           padding: const EdgeInsets.only(bottom: 4),
           child: _buildHighlightedRichText(
             cleanLine,
-            fontSize: 14.8,
+            fontSize: fontSize,
             isLead: isLeadParagraph,
           ),
         );
@@ -689,15 +685,17 @@ class _ResultScreenState extends State<ResultScreen> {
 
   /// 하단 꼬리 질문(후속 대화) 섹션
   Widget _followUpSection() {
+    final curYear = SajuCalculator.nowKst().year;
+    final nextYear = curYear + 1;
     final quickQuestions = _isCompat
         ? [
-            '올해(2026)와 내년(2027) 우리 관계 흐름 비교해줘',
+            '올해($curYear)와 내년($nextYear) 우리 관계 흐름 비교해줘',
             '명리적으로 왜 이 점수가 나왔는지 자세히 설명해줘',
             '결론만 한 줄로 짧게 요약해줘',
             '우리가 다툴 때 바로 화해하는 대화법 알려줘',
           ]
         : [
-            '올해(2026) vs 내년(2027) 흐름 비교해줘',
+            '올해($curYear) vs 내년($nextYear) 흐름 비교해줘',
             '명리적으로 내 사주 구조를 자세히 설명해줘',
             '결론만 한 줄로 짧게 요약해줘',
             '내 사주에 맞는 돈·재물 관리 전략 알려줘',
@@ -789,10 +787,22 @@ class _ResultScreenState extends State<ResultScreen> {
                                   height: 1.55,
                                 ),
                               )
-                            : _buildHighlightedRichText(
-                                turn.text.replaceAll(
-                                    RegExp(r'^#{1,4}\s*', multiLine: true), ''),
-                                fontSize: 13.8,
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: turn.text
+                                    .split(RegExp(r'\n\s*\n'))
+                                    .map((p) => p.trim())
+                                    .where((p) => p.isNotEmpty)
+                                    .map((p) => Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 8),
+                                          child: _renderParagraph(
+                                            p,
+                                            isLeadParagraph: false,
+                                            fontSize: 13.8,
+                                          ),
+                                        ))
+                                    .toList(),
                               ),
                         if (turn.auditFooter != null &&
                             turn.auditFooter!.isNotEmpty) ...[
@@ -1138,10 +1148,10 @@ class _ResultScreenState extends State<ResultScreen> {
             final isHour = e.key == '시주 보정';
             final max = r.maxScores[e.key] ?? 1;
             final ratio = isHour
-                ? ((e.value + 5) / 10.0).clamp(0.0, 1.0)
+                ? ((e.value + 4) / 8.0).clamp(0.0, 1.0)
                 : (e.value / max).clamp(0.0, 1.0);
             final scoreText = isHour
-                ? '${e.value > 0 ? '+${e.value}' : e.value} (-5~+5)'
+                ? '${e.value > 0 ? '+${e.value}' : e.value} (-4~+4)'
                 : '${e.value} / $max';
             final formula = r.itemFormulas[e.key] ?? '';
 
@@ -1249,11 +1259,11 @@ class _ResultScreenState extends State<ResultScreen> {
   String _signalLabel(String c) {
     switch (c) {
       case 'green':
-        return '초록불 (80~100점) · 안정적 조화';
+        return '초록불 (64~100점) · 안정적 조화';
       case 'yellow':
-        return '노란불 (50~79점) · 조율과 관리 필요';
+        return '노란불 (54~63점) · 조율과 관리 필요';
       case 'red':
-        return '빨간불 (0~49점) · 세심한 배려 필요';
+        return '빨간불 (0~53점) · 세심한 배려 필요';
       default:
         return '판정 보류';
     }
@@ -1277,9 +1287,17 @@ class _ResultScreenState extends State<ResultScreen> {
       final boundary = _captureKey.currentContext?.findRenderObject()
           as RenderRepaintBoundary?;
       if (boundary == null) return;
-      final image = await boundary.toImage(pixelRatio: 2.5);
-      final byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
+      final logicalH = boundary.size.height;
+      final pixelRatio = logicalH > 0
+          ? (4096.0 / logicalH).clamp(1.0, 2.5)
+          : 2.0;
+      final image = await boundary.toImage(pixelRatio: pixelRatio);
+      ByteData? byteData;
+      try {
+        byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      } finally {
+        image.dispose();
+      }
       if (byteData == null) return;
       final Uint8List pngBytes = byteData.buffer.asUint8List();
       final fileName =

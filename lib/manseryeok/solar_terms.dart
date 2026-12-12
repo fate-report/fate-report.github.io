@@ -146,17 +146,33 @@ class SolarTerms {
     int day, {
     int? hour,
     int? minute,
+    int earliestShiftMinutes = 0,
+    int latestShiftMinutes = 0,
   }) {
-    final checkDt = DateTime(year, month, day, hour ?? 12, minute ?? 0);
+    if (hour == null) {
+      // 시간 미상일 때는 해당 날짜(00:00~23:59)의 실제 가능한 KST 시각 구간 내에 절입 시각이 존재할 때만 경고
+      final rangeStart = DateTime(year, month, day, 0, 0)
+          .add(Duration(minutes: earliestShiftMinutes));
+      final rangeEnd = DateTime(year, month, day, 23, 59)
+          .add(Duration(minutes: latestShiftMinutes));
+      for (int i = 0; i < 12; i++) {
+        final termDt = entryTimeKst(year, i);
+        if (!termDt.isBefore(rangeStart) && !termDt.isAfter(rangeEnd)) {
+          final hh = termDt.hour.toString().padLeft(2, '0');
+          final mm = termDt.minute.toString().padLeft(2, '0');
+          return '${termNames[i]} 절입일(${termDt.month}월 ${termDt.day}일 약 $hh:$mm KST) 출생으로, 출생시각에 따라 월주${i == 0 ? "·년주" : ""}가 달라질 수 있습니다.';
+        }
+      }
+      return null;
+    }
+
+    final checkDt = DateTime(year, month, day, hour, minute ?? 0);
     for (int i = 0; i < 12; i++) {
       final termDt = entryTimeKst(year, i);
-      final diffHours = checkDt.difference(termDt).inHours.abs();
-      if (diffHours <= 24) {
+      final diffMinutes = checkDt.difference(termDt).inMinutes.abs();
+      if (diffMinutes <= 24 * 60) {
         final hh = termDt.hour.toString().padLeft(2, '0');
         final mm = termDt.minute.toString().padLeft(2, '0');
-        if (hour == null) {
-          return '${termNames[i]} 절입일(${termDt.month}월 ${termDt.day}일 약 $hh:$mm KST) 당일·인접 출생으로, 출생시각에 따라 월주${i == 0 ? "·년주" : ""}가 달라질 수 있습니다.';
-        }
         return '${termNames[i]} 절입 시각(${termDt.month}월 ${termDt.day}일 약 $hh:$mm KST) 전후 24시간 경계 출생입니다. (절입 시각 기준 판정 완료)';
       }
     }

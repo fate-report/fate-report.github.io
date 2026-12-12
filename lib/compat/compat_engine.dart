@@ -3,7 +3,7 @@ import '../manseryeok/ganzhi.dart';
 import '../manseryeok/saju_calculator.dart';
 import 'relations.dart';
 
-/// 신호등 색상 (코드가 결정 — K07-R3 기준: 80~100 GREEN, 50~79 YELLOW, 0~49 RED)
+/// 신호등 색상 (코드가 결정 — 분포 보정 K07-R3 기준: 64~100 GREEN, 54~63 YELLOW, 0~53 RED)
 enum SignalColor { green, yellow, red, gray }
 
 /// 궁합 계산 결과 (K07-R3 점수·신호등·항목별 수식 근거).
@@ -53,7 +53,7 @@ class CompatComputation {
       final formula = itemFormulas[k] ?? '';
       if (k == '시주 보정') {
         final sign = v > 0 ? '+$v' : '$v';
-        lines.add('- $k ($sign점 / 범위 -5~+5): $formula');
+        lines.add('- $k ($sign점 / 범위 -4~+4): $formula');
       } else {
         lines.add('- $k ($v/${m ?? 0}점): $formula');
       }
@@ -70,9 +70,13 @@ class CompatComputation {
 /// - B. 생각과 표현 방식 (기본 11점, 범위 0~20점)
 /// - C. 서로 부족한 부분의 보완 (기본 12점, 범위 0~25점)
 /// - D. 생활과 장기 안정성 (기본 10점, 범위 0~20점)
-/// - 시주 보정 (양쪽 시간 모두 확인 시에만 적용, 기본 0점, 범위 -5~+5점)
-/// - 신호등: 80~100 GREEN / 50~79 YELLOW / 0~49 RED
+/// - 시주 보정 (양쪽 시간 모두 확인 시에만 적용, 기본 0점, 실도달 범위 -4~+4점)
+/// - 신호등: 64~100 GREEN / 54~63 YELLOW / 0~53 RED (실측 중앙값 58~59점 기반 분포 보정)
 class CompatEngine {
+  static const int greenMinScore = 64;
+  static const int yellowMinScore = 54;
+  static const int maxHourShift = 4;
+
   static const Map<String, int> _baseMaxScores = {
     'A. 관계의 중심축': 35,
     'B. 생각과 표현 방식': 20,
@@ -88,35 +92,45 @@ class CompatEngine {
     final facts = <String>[];
     final formulas = <String, String>{};
 
+    final meY = me.yearPillar.trim();
+    final meM = me.monthPillar.trim();
+    final meD = me.dayPillar.trim();
+    final meH = me.hourPillar?.trim();
+
+    final pY = partner.yearPillar.trim();
+    final pM = partner.monthPillar.trim();
+    final pD = partner.dayPillar.trim();
+    final pH = partner.hourPillar?.trim();
+
     // ── K08 강제 보류 조건 ──
-    if (me.dayPillar.length < 2 || partner.dayPillar.length < 2) {
+    if (meD.length < 2 || pD.length < 2) {
       return _hold('두 사람의 확정된 년·월·일주(최소 3주 6글자) 정보가 부족하여 궁합 판정을 보류합니다.');
     }
-    if (!isValidGanzhiPillar(me.yearPillar) ||
-        !isValidGanzhiPillar(me.monthPillar) ||
-        !isValidGanzhiPillar(me.dayPillar) ||
-        !isValidGanzhiPillar(partner.yearPillar) ||
-        !isValidGanzhiPillar(partner.monthPillar) ||
-        !isValidGanzhiPillar(partner.dayPillar)) {
+    if (!isValidGanzhiPillar(meY) ||
+        !isValidGanzhiPillar(meM) ||
+        !isValidGanzhiPillar(meD) ||
+        !isValidGanzhiPillar(pY) ||
+        !isValidGanzhiPillar(pM) ||
+        !isValidGanzhiPillar(pD)) {
       return _hold('년주·월주·일주(3주 6글자)가 모두 유효한 60갑자로 확인되어야 K07-R3 궁합을 계산할 수 있습니다.');
     }
     if (!calendarClear) {
       return _hold('양력/음력 여부가 명확하지 않아 K08 기준에 따라 판정을 보류합니다.');
     }
 
-    final aYearStem = me.yearPillar[0];
-    final aYearBranch = me.yearPillar[1];
-    final aMonthStem = me.monthPillar[0];
-    final aMonthBranch = me.monthPillar[1];
-    final aDayStem = me.dayPillar[0];
-    final aDayBranch = me.dayPillar[1];
+    final aYearStem = meY[0];
+    final aYearBranch = meY[1];
+    final aMonthStem = meM[0];
+    final aMonthBranch = meM[1];
+    final aDayStem = meD[0];
+    final aDayBranch = meD[1];
 
-    final bYearStem = partner.yearPillar[0];
-    final bYearBranch = partner.yearPillar[1];
-    final bMonthStem = partner.monthPillar[0];
-    final bMonthBranch = partner.monthPillar[1];
-    final bDayStem = partner.dayPillar[0];
-    final bDayBranch = partner.dayPillar[1];
+    final bYearStem = pY[0];
+    final bYearBranch = pY[1];
+    final bMonthStem = pM[0];
+    final bMonthBranch = pM[1];
+    final bDayStem = pD[0];
+    final bDayBranch = pD[1];
 
     // ─────────────────────────────────────────────
     // A. 관계의 중심축 (기본 25점, 범위 0~35점): 두 일지 1:1 비교
@@ -127,7 +141,7 @@ class CompatEngine {
       // 유일한 동시 적용 예외: 같은 일지(+3) + 자형(-8) = -5점
       scoreA += -5;
       descA =
-          '기본 25점 + 일지 $aDayBranch-$bDayBranch 동일(+3)·자형(-8) 예외 동시 적용(-5점) = 20점';
+          '기본 25점 - 5점 (일지 $aDayBranch-$bDayBranch 동일 +3·자형 -8 동시 적용) = 20점';
       facts.add(
         '[A. 관계의 중심축] 두 일지가 $aDayBranch-$bDayBranch로 같으면서 자형에 해당하여 공감대(+3)와 자존심 마찰(-8)이 동시에 작용(-5점 → 20/35점).',
       );
@@ -168,7 +182,7 @@ class CompatEngine {
     // B. 생각과 표현 방식 (기본 11점, 범위 0~20점)
     // ─────────────────────────────────────────────
     int scoreB = 11;
-    final partsB = <String>['기본 11점'];
+    final termsB = <(int, String)>[];
     final candDayStem = <(int, String)>[];
     if (isStemHarmony(aDayStem, bDayStem)) {
       candDayStem.add((6, '일간 $aDayStem-$bDayStem 천간합(+6점)'));
@@ -187,7 +201,7 @@ class CompatEngine {
     final chosenStem = _pickStrongest(candDayStem);
     if (chosenStem != null) {
       scoreB += chosenStem.$1;
-      partsB.add(chosenStem.$2);
+      termsB.add(chosenStem);
     }
 
     // 추가 천간합: A년간-B년간, A년간-B월간, A월간-B년간, A월간-B월간 4쌍 비교 (쌍당 +1, 최대 +3)
@@ -206,10 +220,10 @@ class CompatEngine {
     if (matchedStemPairs.isNotEmpty) {
       final addStemPts = math.min(matchedStemPairs.length, 3);
       scoreB += addStemPts;
-      partsB.add('년·월간 추가 천간합 ${matchedStemPairs.join(', ')}(+$addStemPts점)');
+      termsB.add((addStemPts, '년·월간 추가 천간합 ${matchedStemPairs.join(', ')}(+$addStemPts점)'));
     }
     scoreB = scoreB.clamp(0, 20);
-    final descB = '${partsB.join(' + ')} = $scoreB점';
+    final descB = _formatSignedFormula('기본 11점', termsB, scoreB);
     formulas['B. 생각과 표현 방식'] = descB;
     facts.add('[B. 생각과 표현 방식] $descB ($scoreB/20점).');
 
@@ -245,7 +259,7 @@ class CompatEngine {
         plusReasons.add('상대 부족($el:0)을 나($el:$ac)가 보완(+3)');
       } else if (ac >= 2 && bc >= 2) {
         minusC -= 3;
-        minusReasons.add('$el 오행 양측 과다($ac개/$bc개, -3)');
+        minusReasons.add('$el 오행 양측 과다($ac개/$bc개)');
       }
     }
     if (aHelpsB && bHelpsA) {
@@ -259,26 +273,23 @@ class CompatEngine {
 
     final aDistStr = aCounts.entries.map((e) => '${e.key}${e.value}').join('·');
     final bDistStr = bCounts.entries.map((e) => '${e.key}${e.value}').join('·');
-    final reasonTokensC = <String>['기본 12점'];
+    final termsC = <(int, String)>[];
     if (plusReasons.isNotEmpty) {
-      reasonTokensC.add('${plusReasons.join(', ')}(가점 +$cappedPlusC점)');
+      termsC.add((cappedPlusC, '${plusReasons.join(', ')} (가점 +$cappedPlusC점)'));
     }
     if (minusReasons.isNotEmpty) {
-      reasonTokensC.add('${minusReasons.join(', ')}(감점 $cappedMinusC점)');
-    }
-    if (plusReasons.isEmpty && minusReasons.isEmpty) {
-      reasonTokensC.add('특이 결핍 보완 및 과다 중첩 없음(+0점)');
+      termsC.add((cappedMinusC, '${minusReasons.join(', ')} (감점 $cappedMinusC점)'));
     }
     final descC =
-        '${reasonTokensC.join(' + ')} = $scoreC점 [6글자 본기: 나($aDistStr) / 상대($bDistStr)]';
+        '${_formatSignedFormula('기본 12점', termsC, scoreC, emptyNote: '특이 결핍 보완 및 과다 중첩 없음')} [6글자 본기: 나($aDistStr) / 상대($bDistStr)]';
     formulas['C. 부족한 부분 보완'] = descC;
     facts.add('[C. 서로 부족한 부분의 보완] $descC ($scoreC/25점).');
 
     // ─────────────────────────────────────────────
     // D. 생활과 장기 안정성 (기본 10점, 범위 0~20점)
     // ─────────────────────────────────────────────
-    int scoreD = 10;
-    final partsD = <String>['기본 10점'];
+    int rawScoreD = 10;
+    final termsD = <(int, String)>[];
     final ymPairs = [
       ('년지-년지', aYearBranch, bYearBranch),
       ('년지-월지', aYearBranch, bMonthBranch),
@@ -299,8 +310,8 @@ class CompatEngine {
 
       final chosenD = _pickStrongest(candD);
       if (chosenD != null) {
-        scoreD += chosenD.$1;
-        partsD.add(chosenD.$2);
+        rawScoreD += chosenD.$1;
+        termsD.add(chosenD);
         if (isClash(x, y)) {
           directClashCountD++;
         }
@@ -310,41 +321,42 @@ class CompatEngine {
     final fourBranches = [aYearBranch, aMonthBranch, bYearBranch, bMonthBranch];
     final completeGroup = findCompleteTrineOrDirectional(fourBranches);
     if (completeGroup != null) {
-      scoreD += 4;
-      partsD.add('년월지 4글자 내 $completeGroup 성립(+4)');
+      rawScoreD += 4;
+      termsD.add((4, '년월지 4글자 내 $completeGroup 성립(+4)'));
     }
     if (directClashCountD >= 2) {
-      scoreD -= 3;
-      partsD.add('년월지 직접 충 ${directClashCountD}회 누적(-3)');
+      rawScoreD -= 3;
+      termsD.add((-3, '년월지 직접 충 $directClashCountD회 누적(-3)'));
     }
     final completePunish = findCompleteThreePunish(fourBranches);
     if (completePunish != null) {
-      scoreD -= 5;
-      partsD.add('년월지 4글자 내 $completePunish 성립(-5)');
+      rawScoreD -= 5;
+      termsD.add((-5, '년월지 4글자 내 $completePunish 성립(-5)'));
     }
-    scoreD = scoreD.clamp(0, 20);
-    if (partsD.length == 1) {
-      partsD.add('년·월지 4쌍 특이 가감 없음(+0)');
-    }
-    final descD = '${partsD.join(' + ')} = $scoreD점';
+    final scoreD = rawScoreD.clamp(0, 20);
+    final clampNoteD = rawScoreD < 0
+        ? ' (하한 0점 적용)'
+        : (rawScoreD > 20 ? ' (상한 20점 적용)' : '');
+    final descD =
+        '${_formatSignedFormula('기본 10점', termsD, scoreD, emptyNote: '년·월지 4쌍 특이 가감 없음')}$clampNoteD';
     formulas['D. 생활과 장기 안정성'] = descD;
     facts.add('[D. 생활과 장기 안정성] $descD ($scoreD/20점).');
 
     // ─────────────────────────────────────────────
-    // 시주 보정 (양쪽 시간 모두 확인 시에만 적용, 기본 0점, 범위 -5~+5점)
+    // 시주 보정 (양쪽 시간 모두 유효한 60갑자로 확인 시에만 적용, 기본 0점, 실도달 범위 -4~+4점)
     // ─────────────────────────────────────────────
     final bothHoursKnown = !me.hourUnknown &&
         !partner.hourUnknown &&
-        (me.hourPillar?.length ?? 0) >= 2 &&
-        (partner.hourPillar?.length ?? 0) >= 2;
+        isValidGanzhiPillar(meH) &&
+        isValidGanzhiPillar(pH);
 
     int scoreHour = 0;
     if (bothHoursKnown) {
-      final aHourStem = me.hourPillar![0];
-      final aHourBranch = me.hourPillar![1];
-      final bHourStem = partner.hourPillar![0];
-      final bHourBranch = partner.hourPillar![1];
-      final partsH = <String>['기본 0점'];
+      final aHourStem = meH![0];
+      final aHourBranch = meH[1];
+      final bHourStem = pH![0];
+      final bHourBranch = pH[1];
+      final termsH = <(int, String)>[];
 
       final candHB = <(int, String)>[];
       if (isHarmony(aHourBranch, bHourBranch)) {
@@ -369,7 +381,7 @@ class CompatEngine {
       final chosenHB = _pickStrongest(candHB);
       if (chosenHB != null) {
         scoreHour += chosenHB.$1;
-        partsH.add(chosenHB.$2);
+        termsH.add(chosenHB);
       }
 
       // 두 시간(時干) 비교: 천간합 +1, 천간합이 없고 상생이면 +1 (동시 적용 불가)
@@ -377,17 +389,23 @@ class CompatEngine {
       final bhEl = stemElement[bHourStem];
       if (isStemHarmony(aHourStem, bHourStem)) {
         scoreHour += 1;
-        partsH.add('시간 $aHourStem-$bHourStem 천간합(+1)');
+        termsH.add((1, '시간 $aHourStem-$bHourStem 천간합(+1)'));
       } else if (ahEl != null &&
           bhEl != null &&
           (elementGenerates[ahEl] == bhEl || elementGenerates[bhEl] == ahEl)) {
         scoreHour += 1;
-        partsH.add('시간 $aHourStem($ahEl)-$bHourStem($bhEl) 상생(+1)');
+        termsH.add((1, '시간 $aHourStem($ahEl)-$bHourStem($bhEl) 상생(+1)'));
       }
 
-      scoreHour = scoreHour.clamp(-5, 5);
+      scoreHour = scoreHour.clamp(-maxHourShift, maxHourShift);
       final signH = scoreHour > 0 ? '+$scoreHour' : '$scoreHour';
-      final descH = '${partsH.join(' + ')} = $signH점';
+      final descH = _formatSignedFormula(
+        '기본 0점',
+        termsH,
+        scoreHour,
+        emptyNote: '시주 특이 가감 없음',
+        finalLabel: '$signH점',
+      );
       formulas['시주 보정'] = descH;
       facts.add('[시주 보정] 양쪽 출생시간이 모두 확인되어 $descH 반영.');
     } else {
@@ -395,29 +413,33 @@ class CompatEngine {
     }
 
     // ─────────────────────────────────────────────
-    // 총점 합산 및 신호등 판정 (80~100 GREEN / 50~79 YELLOW / 0~49 RED)
+    // 총점 합산 및 신호등 판정 (64~100 GREEN / 54~63 YELLOW / 0~53 RED)
     // ─────────────────────────────────────────────
     final total = (scoreA + scoreB + scoreC + scoreD + scoreHour).clamp(0, 100);
 
     SignalColor color;
-    if (total >= 80) {
+    if (total >= greenMinScore) {
       color = SignalColor.green;
-    } else if (total >= 50) {
+    } else if (total >= yellowMinScore) {
       color = SignalColor.yellow;
     } else {
       color = SignalColor.red;
     }
 
-    // 시간 미상 시 45~54점, 75~84점이면 시주 보정(±5점)에 따른 신호등 경계 이동 가능성 안내
+    // 시간 미상 시 시주 보정 실도달 범위(-4~+4점)로 실제 신호등 경계를 넘을 수 있는 구간만 정확히 안내
+    // - 초록/노랑 경계(64점): 60~67점 (60+4=64 GREEN, 67-4=63 YELLOW)
+    // - 노랑/빨강 경계(54점): 50~57점 (50+4=54 YELLOW, 57-4=53 RED)
     String? shiftNotice;
     if (!bothHoursKnown) {
-      if (total >= 75 && total <= 84) {
+      if (total >= greenMinScore - maxHourShift &&
+          total <= greenMinScore + maxHourShift - 1) {
         shiftNotice =
-            '현재 총점($total점)은 초록불/노란불 경계(80점) 구간으로, 추후 양측 시주 보정(-5~+5점) 확인 시 신호등 등급이 이동할 수 있습니다.';
+            '현재 총점($total점)은 초록불/노란불 경계($greenMinScore점) 구간으로, 추후 양측 시주 보정(-$maxHourShift~+$maxHourShift점) 확인 시 신호등 등급이 이동할 수 있습니다.';
         facts.add('[경계 이동 가능성] $shiftNotice');
-      } else if (total >= 45 && total <= 54) {
+      } else if (total >= yellowMinScore - maxHourShift &&
+          total <= yellowMinScore + maxHourShift - 1) {
         shiftNotice =
-            '현재 총점($total점)은 노란불/빨간불 경계(50점) 구간으로, 추후 양측 시주 보정(-5~+5점) 확인 시 신호등 등급이 이동할 수 있습니다.';
+            '현재 총점($total점)은 노란불/빨간불 경계($yellowMinScore점) 구간으로, 추후 양측 시주 보정(-$maxHourShift~+$maxHourShift점) 확인 시 신호등 등급이 이동할 수 있습니다.';
         facts.add('[경계 이동 가능성] $shiftNotice');
       }
     }
@@ -432,7 +454,7 @@ class CompatEngine {
 
     final maxMap = <String, int>{
       ..._baseMaxScores,
-      if (bothHoursKnown) '시주 보정': 5,
+      if (bothHoursKnown) '시주 보정': maxHourShift,
     };
 
     return CompatComputation(
@@ -480,6 +502,29 @@ class CompatEngine {
   }
 
   static String _fmtDelta(int d) => d >= 0 ? '+ $d점' : '- ${d.abs()}점';
+
+  static String _formatSignedFormula(
+    String base,
+    List<(int, String)> terms,
+    int total, {
+    String? emptyNote,
+    String? finalLabel,
+  }) {
+    final resultText = finalLabel ?? '$total점';
+    if (terms.isEmpty) {
+      if (emptyNote != null && emptyNote.isNotEmpty) {
+        return '$base ($emptyNote) = $resultText';
+      }
+      return '$base = $resultText';
+    }
+    final buf = StringBuffer(base);
+    for (final t in terms) {
+      final op = t.$1 >= 0 ? ' + ' : ' - ';
+      buf.write('$op${t.$2}');
+    }
+    buf.write(' = $resultText');
+    return buf.toString();
+  }
 
   static CompatComputation _hold(String reason) => CompatComputation(
         compatibilityAvailable: false,

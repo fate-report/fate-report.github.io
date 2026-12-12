@@ -97,9 +97,13 @@ class SajuResult {
         : boundaryWarnings.join(' | ');
     final kst = SajuCalculator.nowKst();
     final sajuYear = SajuCalculator.activeSeunYear(kst);
-    final thisYearGanji = SajuCalculator.seunPillarOfYear(sajuYear);
-    final nextYearGanji = SajuCalculator.seunPillarOfYear(sajuYear + 1);
-    final pinpointFacts = _buildPinpointTargetFacts(kst.year, dm);
+    final activeSeunGanji = SajuCalculator.seunPillarOfYear(sajuYear);
+    final calThisGanji = SajuCalculator.seunPillarOfYear(kst.year);
+    final calNextGanji = SajuCalculator.seunPillarOfYear(kst.year + 1);
+    final temporalLine = (sajuYear == kst.year)
+        ? '현재 연도(올해)는 ${kst.year}년($calThisGanji년 세운)이며, 내년은 ${kst.year + 1}년($calNextGanji년 세운)입니다.'
+        : '현재 양력 연도는 ${kst.year}년이나 입춘 전이므로 사주 세운 기준은 직전 $sajuYear년($activeSeunGanji년 세운) 적용 구간입니다. 입춘 이후 ${kst.year}년 세운은 $calThisGanji년, 내년 ${kst.year + 1}년 세운은 $calNextGanji년입니다.';
+    final pinpointFacts = _buildPinpointTargetFacts(kst, dm);
 
     return '''
 - 확정 4주: $yearPillar($yearPillarHanja)년 $monthPillar($monthPillarHanja)월 $dayPillar($dayPillarHanja)일 ${hourUnknown || hourPillar == null ? '(시간 미상 — 3주 6글자 기준)' : '$hourPillar($hourPillarHanja)시'} (기준 일간: $dm / ${stemElements[dm] ?? ''})
@@ -112,10 +116,10 @@ class SajuResult {
 - [🎯 원국·세운·월운 핵심 타격점 요약 (질문 직답용 정량 근거)]:
 $pinpointFacts
 - K05/K08 경계 점검: $warnText
-- [시간 기준점 락 (K03·K10)]: 현재 연도(올해)는 ${kst.year}년($thisYearGanji년 세운)이며, 내년은 ${kst.year + 1}년($nextYearGanji년 세운)입니다.''';
+- [시간 기준점 락 (K03·K10)]: $temporalLine''';
   }
 
-  String _buildPinpointTargetFacts(int curYear, String dm) {
+  String _buildPinpointTargetFacts(DateTime kst, String dm) {
     const harmonyMap = {
       '자': '축', '축': '자', '인': '해', '해': '인', '묘': '술', '술': '묘',
       '진': '유', '유': '진', '사': '신', '신': '사', '오': '미', '미': '오',
@@ -173,26 +177,33 @@ $pinpointFacts
         .map((e) => e.key)
         .toList();
 
-    // 2) 올해(curYear) 1~12월 중 일지(배우자·내면궁) 및 월지(직장·환경궁)와 합(유리월) / 충(변동·주의월)이 되는 달 추출
+    // 2) 현재 월부터 앞으로 12개월 중 일지(배우자·내면궁) 및 월지(직장·환경궁)와 합(유리월) / 충(변동·주의월)이 되는 달 추출
+    //    (일지 == 월지인 경우에도 양쪽 의미를 모두 독립적으로 보존)
     final goodMonths = <String>[];
     final cautionMonths = <String>[];
-    for (int m = 1; m <= 12; m++) {
+    for (int offset = 0; offset < 12; offset++) {
+      final totalM = (kst.month - 1) + offset;
+      final y = kst.year + (totalM ~/ 12);
+      final m = (totalM % 12) + 1;
+      final mLabel = (y == kst.year) ? '$m월' : '$y년 $m월';
       final mBrIdx = (m == 1) ? 11 : (m - 2);
       final targetBranch = SolarTerms.monthBranchOrder[mBrIdx];
       if (harmonyMap[dBr] == targetBranch) {
-        goodMonths.add('$m월($targetBranch월·일지합:연애/합의/성사 유리)');
-      } else if (harmonyMap[mBr] == targetBranch) {
-        goodMonths.add('$m월($targetBranch월·월지합:직장/문서/안정 유리)');
+        goodMonths.add('$mLabel($targetBranch월·일지합:연애/합의/성사 유리)');
+      }
+      if (harmonyMap[mBr] == targetBranch) {
+        goodMonths.add('$mLabel($targetBranch월·월지합:직장/문서/안정 유리)');
       }
       if (clashMap[dBr] == targetBranch) {
-        cautionMonths.add('$m월($targetBranch월·일지충:관계갈등/감정기복/변동 주의)');
-      } else if (clashMap[mBr] == targetBranch) {
-        cautionMonths.add('$m월($targetBranch월·월지충:이직/환경변화/이동수)');
+        cautionMonths.add('$mLabel($targetBranch월·일지충:관계갈등/감정기복/변동 주의)');
+      }
+      if (clashMap[mBr] == targetBranch) {
+        cautionMonths.add('$mLabel($targetBranch월·월지충:이직/환경변화/이동수)');
       }
     }
 
     return '''  • 핵심 무기 십성: ${strongest.key}(${strongest.value}개) | 보완 필요(0개) 영역: ${zeroGroups.isEmpty ? '오행·십성 고름' : zeroGroups.join(', ')}
-  • 올해($curYear년) 결정적 타이밍 월: [성사·합의·안정 유리월: ${goodMonths.isEmpty ? '평온' : goodMonths.join(', ')}] / [변동·이동·충돌 주의월: ${cautionMonths.isEmpty ? '큰 충돌 없음' : cautionMonths.join(', ')}]''';
+  • 앞으로 12개월(${kst.year}년 ${kst.month}월~) 결정적 타이밍 월: [성사·합의·안정 유리월: ${goodMonths.isEmpty ? '평온' : goodMonths.join(', ')}] / [변동·이동·충돌 주의월: ${cautionMonths.isEmpty ? '큰 충돌 없음' : cautionMonths.join(', ')}]''';
   }
 }
 
@@ -332,6 +343,7 @@ class SajuCalculator {
         sYear = conv.solarDate.year;
         sMonth = conv.solarDate.month;
         sDay = conv.solarDate.day;
+        final effLunarDay = conv.wasDayClamped ? 29 : day;
         if (conv.wasDayClamped) {
           warnings.add(
             '[음력 소월(29일) 자동 보정] 해당 음력 월은 29일까지 있는 작은달(小月)이므로 29일 기준으로 양력 $sYear년 $sMonth월 $sDay일로 변환했습니다.',
@@ -339,15 +351,20 @@ class SajuCalculator {
         }
         if (conv.isLeapMonthApplied) {
           warnings.add(
-            '[음력 윤달→양력 자동 변환 완료] 음력 $year년 윤$month월 ${conv.wasDayClamped ? 29 : day}일 → 양력 $sYear년 $sMonth월 $sDay일로 정밀 변환했습니다.',
+            '[음력 윤달→양력 자동 변환 완료] 음력 $year년 윤$month월 $effLunarDay일 → 양력 $sYear년 $sMonth월 $sDay일로 정밀 변환했습니다.',
+          );
+        } else if (isLeapReq) {
+          final leapM = LunarConverter.leapMonthOfYear(year);
+          warnings.add(
+            '[K08 음력 윤달 주의] $year년에는 윤$month월이 없어(${leapM != null ? "윤$leapM월만 존재" : "윤달 없는 해"}), 음력 $year년 $month월 $effLunarDay일 평달 기준(양력 $sYear년 $sMonth월 $sDay일)으로 변환했습니다.',
           );
         } else if (conv.hasLeapMonthInSameMonth) {
           warnings.add(
-            '[K08 음력·윤달 경계 확인] 음력 $year년 $month월 $day일 → 양력 $sYear년 $sMonth월 $sDay일(평달 기준)로 변환했습니다. $year년은 윤$month월이 존재하는 해이므로 윤달 출생이시라면 STEP 1에서 [음력(윤달)]을 선택해 주세요.',
+            '[K08 음력·윤달 경계 확인] 음력 $year년 $month월 $effLunarDay일 → 양력 $sYear년 $sMonth월 $sDay일(평달 기준)로 변환했습니다. $year년은 윤$month월이 존재하는 해이므로 윤달 출생이시라면 STEP 1에서 [음력(윤달)]을 선택해 주세요.',
           );
         } else {
           warnings.add(
-            '[음력→양력 자동 변환 완료] 음력 $year년 $month월 $day일 → 양력 $sYear년 $sMonth월 $sDay일로 자동 변환하여 계산했습니다.',
+            '[음력→양력 자동 변환 완료] 음력 $year년 $month월 $effLunarDay일 → 양력 $sYear년 $sMonth월 $sDay일로 자동 변환하여 계산했습니다.',
           );
         }
       } else {
@@ -389,19 +406,40 @@ class SajuCalculator {
       if (dstNote != null) warnings.add(dstNote);
     }
 
-    // K05/K08 절입 시각 전후 24시간 경계 점검
+    // K05/K08 절입 시각 전후 24시간(또는 시간 미상일 때 해당 날짜 가능한 KST 구간 내 절입 여부) 경계 점검
+    int earliestShift = 0;
+    int latestShift = 0;
+    if (hourUnknown) {
+      final samples = [
+        DateTime(sYear, sMonth, sDay, 0, 0),
+        DateTime(sYear, sMonth, sDay, 12, 0),
+        DateTime(sYear, sMonth, sDay, 23, 59),
+      ];
+      final shifts = samples.map((t) {
+        final dtAfterDst = applyDstCorrection(t);
+        final mShift =
+            ((koreaMeridian - standardMeridianForDate(dtAfterDst)) * 4).round();
+        return dtAfterDst.difference(t).inMinutes + mShift;
+      }).toList();
+      earliestShift = shifts.reduce((a, b) => a < b ? a : b);
+      latestShift = shifts.reduce((a, b) => a > b ? a : b);
+    }
     final termWarn = SolarTerms.checkTermBoundaryWarning(
       termDt.year,
       termDt.month,
       termDt.day,
       hour: hourUnknown ? null : termDt.hour,
       minute: hourUnknown ? null : termDt.minute,
+      earliestShiftMinutes: earliestShift,
+      latestShiftMinutes: latestShift,
     );
     if (termWarn != null) {
       warnings.add('[K05/K08 절기 경계] $termWarn');
     }
 
     // 2) 일주(日柱) 및 자정/자시(23:00~01:00) 경계 정합성 처리
+    // - 1908~1911년·1954~1961년(UTC+8:30) 동부 지역(+보정)으로 진태양시가 자정을 넘어 다음날 조자시로 진입한 경우:
+    //   일주 날짜도 반드시 다음날(solarDt)을 따라야 일주와 시주가 분리되지 않는다.
     // - 서머타임(-1h)이나 진태양시 보정으로 실제 태양시가 전날 22:59 이전(해시 등)으로 넘어간 경우:
     //   일주 날짜도 반드시 보정된 날짜(solarDt)를 따라야 일주와 시주가 분리되지 않는다.
     // - 실제 태양시가 23:00~23:59(자시)인 경우:
@@ -410,11 +448,17 @@ class SajuCalculator {
     int dayYear = sYear;
     int dayMonth = sMonth;
     int dayDay = sDay;
+    bool crossedToNextDay = false;
 
     if (!hourUnknown) {
       final solarDateOnly = DateTime(solarDt.year, solarDt.month, solarDt.day);
       final dstDateOnly = DateTime(dstDt.year, dstDt.month, dstDt.day);
-      if (solarDt.hour < 23 && solarDateOnly.isBefore(dstDateOnly)) {
+      if (solarDateOnly.isAfter(dstDateOnly)) {
+        dayYear = solarDt.year;
+        dayMonth = solarDt.month;
+        dayDay = solarDt.day;
+        crossedToNextDay = true;
+      } else if (solarDt.hour < 23 && solarDateOnly.isBefore(dstDateOnly)) {
         // 진태양시 보정 후 전날 해시(21:00~22:59) 이전으로 넘어간 경우
         dayYear = solarDt.year;
         dayMonth = solarDt.month;
@@ -493,7 +537,13 @@ class SajuCalculator {
         );
       } else {
         hourStem = _hourStem(dayStem, corrHourBrIdx);
-        if (dstDt.hour == 0 && solarDt.hour == 23) {
+        if (crossedToNextDay) {
+          final hh = solarDt.hour.toString().padLeft(2, '0');
+          final mm = solarDt.minute.toString().padLeft(2, '0');
+          warnings.add(
+            '[K05/K08 자정 경계(+보정)] 진태양시 보정 후 자정을 넘어 다음날(${solarDt.month}월 ${solarDt.day}일 $hh:$mm) 조자시(${dayStem + dayBranch}일 ${hourStem + hourBranchStr}시)로 확정되었습니다.',
+          );
+        } else if (dstDt.hour == 0 && solarDt.hour == 23) {
           warnings.add(
             '[K05/K08 조자시(00:00~00:31) 확인] 자정(00:00) 이후 출생으로 진태양시 보정 후에도 당일 조자시(${dayStem + dayBranch}일 ${hourStem + hourBranchStr}시)로 확정되었습니다.',
           );
@@ -502,8 +552,11 @@ class SajuCalculator {
 
       // K05/K08 시지 경계(보정 전후 시지 변동) 점검
       if (rawHourBrIdx != corrHourBrIdx) {
+        final rawStemBase = (dstDt.hour == 23 && !crossedToNextDay)
+            ? heavenlyStems[((dayIdx + 1) % 60) % 10]
+            : dayStem;
         final rawPillar =
-            _hourStem(dayStem, rawHourBrIdx) + earthlyBranches[rawHourBrIdx];
+            _hourStem(rawStemBase, rawHourBrIdx) + earthlyBranches[rawHourBrIdx];
         final corrPillar = hourStem + hourBranchStr;
         final shiftMin = solarDt.difference(dstDt).inMinutes.abs();
         warnings.add(
@@ -558,6 +611,8 @@ class SajuCalculator {
     String? hourPillar,
     required String gender,
     DateTime? birthDate,
+    int? birthHour,
+    int? birthMinute,
     String calendarType = 'solar',
   }) {
     final yp = yearPillar.trim();
@@ -568,19 +623,38 @@ class SajuCalculator {
         : hourPillar.trim();
     final dm = dp.isNotEmpty ? dp[0] : '';
 
-    // 음력 생일인 경우 양력으로 먼저 변환하여 대운수와 나이를 정확히 계산
+    // 음력 생일인 경우 양력으로 먼저 변환하고, 출생시각이 있으면 DST+표준자오선 보정한 termDt로 대운수 계산
     final solarBirth = birthDate != null
         ? resolveSolarBirthDate(birthDate, calendarType)
         : DateTime(1995, 6, 15);
+    final rawDt = DateTime(
+      solarBirth.year,
+      solarBirth.month,
+      solarBirth.day,
+      birthHour ?? 12,
+      birthMinute ?? 0,
+    );
+    final dstDt = birthHour == null ? rawDt : applyDstCorrection(rawDt);
+    final termDt = birthHour == null
+        ? rawDt
+        : dstDt.add(Duration(
+            minutes:
+                ((koreaMeridian - standardMeridianForDate(dstDt)) * 4).round(),
+          ));
 
     final daeun = (yp.isNotEmpty && mp.length >= 2)
         ? buildDaeunSummary(
             yearStem: yp[0],
             monthPillar: mp,
             gender: gender,
-            birthYear: solarBirth.year,
-            birthMonth: solarBirth.month,
-            birthDay: solarBirth.day,
+            birthYear: termDt.year,
+            birthMonth: termDt.month,
+            birthDay: termDt.day,
+            birthHour: termDt.hour,
+            birthMinute: termDt.minute,
+            ageBirthYear: solarBirth.year,
+            ageBirthMonth: solarBirth.month,
+            ageBirthDay: solarBirth.day,
           )
         : '';
 
@@ -589,7 +663,7 @@ class SajuCalculator {
     ];
 
     // K02(월두법) 및 K01(시두법) 간지 조합 정합성 참고 안내
-    if (yp.length >= 2 && mp.length >= 2) {
+    if (yp.length >= 2 && mp.length >= 2 && heavenlyStems.contains(yp[0])) {
       final mBrIdx = SolarTerms.monthBranchOrder.indexOf(mp[1]);
       if (mBrIdx >= 0) {
         final expectedMStem = _monthStem(yp[0], mBrIdx);
@@ -600,11 +674,23 @@ class SajuCalculator {
         }
       }
     }
-    if (dp.length >= 2 && hp != null && hp.length >= 2) {
+    if (dp.length >= 2 &&
+        hp != null &&
+        hp.length >= 2 &&
+        heavenlyStems.contains(dp[0])) {
       final hBrIdx = earthlyBranches.indexOf(hp[1]);
       if (hBrIdx >= 0) {
         final expectedHStem = _hourStem(dp[0], hBrIdx);
-        if (expectedHStem != hp[0] && hBrIdx != 0) {
+        if (hBrIdx == 0) {
+          final nextDayStem =
+              heavenlyStems[(heavenlyStems.indexOf(dp[0]) + 1) % 10];
+          final expectedNightStem = _hourStem(nextDayStem, 0);
+          if (hp[0] != expectedHStem && hp[0] != expectedNightStem) {
+            manualWarnings.add(
+              '[K01 시두법 참고] 입력하신 일간(${dp[0]}) 기준 자시(子時)의 표준 시주는 조자시 "$expectedHStem자" 또는 야자시 "$expectedNightStem자"이나, 사용자 수동 확정값("$hp")을 우선 적용합니다.',
+            );
+          }
+        } else if (expectedHStem != hp[0]) {
           manualWarnings.add(
             '[K01 시두법 참고] 입력하신 일간(${dp[0]}) 기준 ${hp[1]}시의 표준 시주는 "$expectedHStem${hp[1]}"이나, 사용자 수동 확정값("$hp")을 우선 적용합니다.',
           );
@@ -673,7 +759,7 @@ class SajuCalculator {
 
     String currentDaeunTag = '';
     final pillars = <String>[];
-    for (int i = 1; i <= 8; i++) {
+    for (int i = 1; i <= 12; i++) {
       final step = forward ? (mIdx + i) : (mIdx - i);
       final p = ganzhiFromIndex(step);
       final hanja = ganzhiHanjaFromIndex(step);
@@ -690,8 +776,9 @@ class SajuCalculator {
         pillars.add('$p($hanja)[$aStart~$aEnd세]');
       }
     }
-    final activeDesc =
-        currentDaeunTag.isEmpty ? '초년 대운 진입 전' : currentDaeunTag;
+    final activeDesc = currentDaeunTag.isNotEmpty
+        ? currentDaeunTag
+        : (koreanAge < startAge ? '초년 대운 진입 전' : '고령 대운 구간');
     return '$dirLabel (대운수 $startAge | $currentYear년 현재 만 $manAge세·연 $koreanAge세 → 현재 대운: $activeDesc): ${pillars.join(' → ')}';
   }
 

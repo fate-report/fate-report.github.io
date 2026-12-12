@@ -11,11 +11,17 @@ import 'package:fate_report/manseryeok/ganzhi.dart' show branchHiddenStems;
 import 'package:fate_report/manseryeok/saju_calculator.dart';
 import 'package:fate_report/manseryeok/solar_term_table.dart';
 
-// 기준 시각: 2026-12-08 (KST). 결과를 다시 돌려도 같게 하려고 고정한다.
+// 기본 기준 시각: 2026-12-08 (KST). 결과를 다시 돌려도 같게 하려고 기본값으로 고정하되, 인자로 변경 가능.
 final now = DateTime(2026, 12, 8, 12, 0);
 const termNames = ['입춘', '경칩', '청명', '입하', '망종', '소서', '입추', '백로', '한로', '입동', '대설', '소한'];
 const groupOrder = ['비겁', '식상', '재성', '관성', '인성'];
 const groupPlain = {'비겁': '나 자신', '식상': '표현', '재성': '현실·돈', '관성': '책임', '인성': '생각'};
+
+String? _validHourPillar(SajuResult s) {
+  final hp = s.hourPillar;
+  if (s.hourUnknown || hp == null || hp.length < 2) return null;
+  return hp;
+}
 
 // ── 십성 묶음 (일간 기준 오행 관계) ──
 String groupOf(String me, String el) {
@@ -39,29 +45,34 @@ class Person {
 
 // ── 앞으로 12달 (지금 달 포함, 절기 기준) ──
 class Month {
-  final String name, stem, branch; // name: "1월 5일 소한부터"
+  final String name, stem, branch; // name: "1월 5일 소한부터" 또는 "2027년 1월 5일 소한부터"
   final int sajuYear; // 이 달이 속한 사주 해 (입춘 기준)
   Month(this.name, this.stem, this.branch, this.sajuYear);
 }
 
-List<Month> next12Months() {
+List<Month> next12Months([DateTime? ref]) {
+  final baseNow = ref ?? now;
   final out = <Month>[];
-  // 모든 절입 시각 중 now 이전 마지막 것부터 12개
+  // 모든 절입 시각 중 baseNow 이전 마지막 것부터 12개 (연도 하드코딩 제거)
   final starts = <(DateTime, int)>[];
-  for (var y = 2026; y <= 2028; y++) {
+  final minY = max(solarTermFirstYear, baseNow.year - 1);
+  final maxY = min(solarTermLastYear, baseNow.year + 2);
+  for (var y = minY; y <= maxY; y++) {
     for (var k = 0; k < 12; k++) {
       final t = DateTime.utc(1970).add(Duration(minutes: solarTermKstMinutes[(y - solarTermFirstYear) * 12 + k]));
       starts.add((DateTime(t.year, t.month, t.day, t.hour, t.minute), k));
     }
   }
   starts.sort((a, b) => a.$1.compareTo(b.$1));
-  final firstIdx = starts.lastIndexWhere((s) => !s.$1.isAfter(now));
-  for (var i = firstIdx; i < firstIdx + 12; i++) {
+  final firstIdx = starts.lastIndexWhere((s) => !s.$1.isAfter(baseNow));
+  if (firstIdx < 0) return out;
+  for (var i = firstIdx; i < firstIdx + 12 && i < starts.length; i++) {
     final t = starts[i].$1;
     final probe = t.add(const Duration(days: 3));
     final r = SajuCalculator.calculate(
         year: probe.year, month: probe.month, day: probe.day, hour: 12, minute: 0, placeName: '서울', applyLocalTime: false);
-    out.add(Month('${t.month}월 ${t.day}일 ${termNames[starts[i].$2]}부터', r.monthPillar[0], r.monthPillar[1],
+    final yPrefix = t.year == baseNow.year ? '' : '${t.year}년 ';
+    out.add(Month('$yPrefix${t.month}월 ${t.day}일 ${termNames[starts[i].$2]}부터', r.monthPillar[0], r.monthPillar[1],
         SajuCalculator.activeSeunYear(probe)));
   }
   return out;
@@ -90,11 +101,12 @@ List<Month> next12Months() {
 // ── Q3 반복 고민 ──
 Map<String, int> groups(SajuResult s) {
   final me = stemElement[s.dayPillar[0]]!;
+  final hp = _validHourPillar(s);
   final chars = <String>[
     stemElement[s.yearPillar[0]]!, branchMainElement[s.yearPillar[1]]!,
     stemElement[s.monthPillar[0]]!, branchMainElement[s.monthPillar[1]]!,
     branchMainElement[s.dayPillar[1]]!,
-    if (s.hourPillar != null) ...[stemElement[s.hourPillar![0]]!, branchMainElement[s.hourPillar![1]]!],
+    if (hp != null) ...[stemElement[hp[0]]!, branchMainElement[hp[1]]!],
   ];
   final c = {for (final g in groupOrder) g: 0};
   for (final e in chars) { c[groupOf(me, e)] = c[groupOf(me, e)]! + 1; }
@@ -104,8 +116,9 @@ Map<String, int> groups(SajuResult s) {
 // v2 동점 깨기용: 천간 + 지지 속 숨은 글자(지장간) 전부를 센 묶음 수
 Map<String, int> hiddenGroups(SajuResult s) {
   final me = stemElement[s.dayPillar[0]]!;
-  final stems = <String>[s.yearPillar[0], s.monthPillar[0], if (s.hourPillar != null) s.hourPillar![0]];
-  final branches = <String>[s.yearPillar[1], s.monthPillar[1], s.dayPillar[1], if (s.hourPillar != null) s.hourPillar![1]];
+  final hp = _validHourPillar(s);
+  final stems = <String>[s.yearPillar[0], s.monthPillar[0], if (hp != null) hp[0]];
+  final branches = <String>[s.yearPillar[1], s.monthPillar[1], s.dayPillar[1], if (hp != null) hp[1]];
   for (final b in branches) { stems.addAll(branchHiddenStems[b]!); }
   final c = {for (final g in groupOrder) g: 0};
   for (final st in stems) { final g = groupOf(me, stemElement[st]!); c[g] = c[g]! + 1; }
@@ -143,7 +156,8 @@ String q3(SajuResult s) {
 // ── Q4 타고난 나 ──
 String q4(SajuResult s) {
   final c = {'목': 0, '화': 0, '토': 0, '금': 0, '수': 0};
-  for (final p in [s.yearPillar, s.monthPillar, s.dayPillar, if (s.hourPillar != null) s.hourPillar!]) {
+  final hp = _validHourPillar(s);
+  for (final p in [s.yearPillar, s.monthPillar, s.dayPillar, if (hp != null) hp]) {
     c[stemElement[p[0]]!] = c[stemElement[p[0]]!]! + 1;
     c[branchMainElement[p[1]]!] = c[branchMainElement[p[1]]!]! + 1;
   }
@@ -153,15 +167,17 @@ String q4(SajuResult s) {
   // v2: 동점이면 숨은 글자(지장간)까지 센 수 → 그래도 같으면 태어난 달(계절) 오행
   final season = branchMainElement[s.monthPillar[1]]!;
   final hc = {for (final k in tops) k: 0};
-  for (final p in [s.yearPillar, s.monthPillar, s.dayPillar, if (s.hourPillar != null) s.hourPillar!]) {
+  for (final p in [s.yearPillar, s.monthPillar, s.dayPillar, if (hp != null) hp]) {
     for (final st in [p[0], ...branchHiddenStems[p[1]]!]) { final e = stemElement[st]!; if (hc.containsKey(e)) hc[e] = hc[e]! + 1; }
   }
   final hm = hc.values.reduce(max);
   final w = tops.where((k) => hc[k] == hm).toList();
   if (w.length == 1) return '${s.dayPillar[0]} + ${w.first}';
   if (w.contains(season)) return '${s.dayPillar[0]} + $season';
-  // 그래도 동점이면 일간 자신의 오행
-  return '${s.dayPillar[0]} + ${stemElement[s.dayPillar[0]]!}';
+  // 일간 자신의 오행이 최다 동점 후보(w) 안에 포함될 때만 일간 오행 우선, 아니면 최다 후보 첫 번째 반환
+  final dmEl = stemElement[s.dayPillar[0]]!;
+  if (w.contains(dmEl)) return '${s.dayPillar[0]} + $dmEl';
+  return '${s.dayPillar[0]} + ${w.first}';
 }
 
 // ── Q5 새로 시작 ──
@@ -173,14 +189,32 @@ String q5(SajuResult s, List<Month> months, String seunBranch) {
   return '해당 달 없음';
 }
 
-// v2: 질문 판정은 실제 점수 분포 기준 (엔진 신호등 80/50은 그대로 둠)
+// v2: 질문 판정 및 엔진 신호등 모두 실제 점수 분포 기준(64/54)으로 동기화
 String sig(CompatComputation c) => !c.compatibilityAvailable
     ? '보류'
     : c.compatibilityScore >= 64 ? '잘 맞아요' : c.compatibilityScore <= 53 ? '많이 달라요' : '맞춰 가면 돼요';
 
+// 각 항목 기본점(A 25, B 11, C 12, D 10) 대비 증감 비율로 순위를 매겨 기본점 비율 편향(A 71% vs C 48%)을 제거
 String hiLo(CompatComputation c) {
-  final items = c.detailedScores.entries.where((e) => e.key != '시주 보정' && c.maxScores[e.key] != null && c.maxScores[e.key]! > 0).toList();
-  items.sort((a, b) => (b.value / c.maxScores[b.key]!).compareTo(a.value / c.maxScores[a.key]!));
+  if (!c.compatibilityAvailable) return '보류';
+  const baselines = {
+    'A. 관계의 중심축': 25,
+    'B. 생각과 표현 방식': 11,
+    'C. 부족한 부분 보완': 12,
+    'D. 생활과 장기 안정성': 10,
+  };
+  final items = c.detailedScores.entries
+      .where((e) => e.key != '시주 보정' && c.maxScores[e.key] != null && c.maxScores[e.key]! > 0)
+      .toList();
+  if (items.isEmpty) return '보류';
+  double deltaRatio(MapEntry<String, int> e) {
+    final base = baselines[e.key] ?? 0;
+    return (e.value - base) / c.maxScores[e.key]!;
+  }
+  items.sort((a, b) {
+    final cmp = deltaRatio(b).compareTo(deltaRatio(a));
+    return cmp != 0 ? cmp : a.key.compareTo(b.key);
+  });
   String short(String k) => k.substring(0, 1);
   return '높음 ${short(items.first.key)} / 낮음 ${short(items.last.key)}';
 }
@@ -212,11 +246,13 @@ void tally(StringBuffer out, String title, Iterable<String> xs) {
 
 void main(List<String> args) {
   final dir = args.isNotEmpty ? args[0] : '.';
-  final months = next12Months();
-  // v2: 앞으로 12달 중 가장 많은 달이 속한 사주 해의 세운을 쓴다 (12월이면 다음 해)
+  final months = next12Months(now);
+  // v2: 앞으로 12달 중 가장 많은 달이 속한 사주 해의 세운을 쓴다 (동점 시 더 빠른 해 우선)
   final yc = <int, int>{};
   for (final m in months) { yc[m.sajuYear] = (yc[m.sajuYear] ?? 0) + 1; }
-  final seunYear = (yc.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+  final sortedYears = yc.entries.toList()
+    ..sort((a, b) => b.value != a.value ? b.value.compareTo(a.value) : a.key.compareTo(b.key));
+  final seunYear = sortedYears.first.key;
   final seunBranch = SajuCalculator.seunPillarOfYear(seunYear)[1];
   final out = StringBuffer();
   out.writeln('기준일 2026-12-08 · 세운 $seunYear ${SajuCalculator.seunPillarOfYear(seunYear)}');
