@@ -720,19 +720,19 @@ class _ResultScreenState extends State<ResultScreen> {
     final quickQuestions = _isCompat
         ? [
             isYearEnd
-                ? '다가오는 $nextYear년 우리 관계 흐름과 좋은 달 알려줘'
-                : '올해($curYear)와 내년($nextYear) 우리 관계 흐름 비교해줘',
-            '명리적으로 왜 이 점수가 나왔는지 자세히 설명해줘',
-            '결론만 한 줄로 짧게 요약해줘',
-            '우리가 다툴 때 바로 화해하는 대화법 알려줘',
+                ? '$nextYear년 우리 관계 흐름은?'
+                : '올해($curYear) vs 내년($nextYear) 관계 비교',
+            '왜 이 점수가 나왔나요?',
+            '결론만 한 줄로 요약해줘',
+            '다툴 때 화해하는 대화법은?',
           ]
         : [
             isYearEnd
-                ? '다가오는 $nextYear년 흐름과 가장 좋은 달 알려줘'
-                : '올해($curYear) vs 내년($nextYear) 흐름 비교해줘',
-            '명리적으로 내 사주 구조를 자세히 설명해줘',
-            '결론만 한 줄로 짧게 요약해줘',
-            '내 사주에 맞는 돈·재물 관리 전략 알려줘',
+                ? '$nextYear년 흐름과 좋은 달은?'
+                : '올해($curYear) vs 내년($nextYear) 비교',
+            '명리적 근거를 자세히 알려줘',
+            '결론만 한 줄로 요약해줘',
+            '내 사주 돈·재물 관리법은?',
           ];
 
     return SoftCard(
