@@ -864,7 +864,9 @@ class _PersonFormState extends State<_PersonForm> {
       if (conv != null) {
         final sd = conv.solarDate;
         final mTag =
-            (calendarType == 'lunar_leap' && conv.isLeapMonth) ? '윤$m월' : '$m월';
+            (calendarType == 'lunar_leap' && conv.isLeapMonthApplied)
+                ? '윤$m월'
+                : '$m월';
         preview =
             '음력 $y년 $mTag $d일 → 양력 ${sd.year}년 ${sd.month}월 ${sd.day}일 ($w요일)';
       } else {
