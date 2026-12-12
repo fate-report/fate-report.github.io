@@ -25,7 +25,7 @@
 심각도: MAJOR
 근거:
 - E1 §1 "크림/네이비/골드… 전면 폐기, 어두운 먹 바탕". 현행 테마는 `ThemeData.light(useMaterial3: true)`(app_theme.dart:93)를 기반으로 색 몇 개만 바꾼다. 그런데 입력 화면에는 테마 기본값을 따르는 Material 위젯이 남아 있다: `DropdownButtonFormField` ×3(날짜 다이얼로그, input_screen.dart:649-802), `AlertDialog`, `TextButton`, `TextField`, `Checkbox`, `SnackBar`(result_screen.dart:1290). 토큰 색만 어둡게 바꾸면 **드롭다운 메뉴 팝업·텍스트 선택 핸들·커서·스낵바가 밝은 기본색으로 튀어나온다.**
-- `web/index.html`의 `<body>`에 배경색이 없다(:52-54). Flutter 부트 전 흰 화면이 0.5~2초 보인 뒤 먹색으로 바뀌는 **화이트 플래시**가 생긴다. `manifest.json` theme/background 색도 현행 밝은 값이다.
+- `web/index.html`의 `<body>`에 배경색이 없다(:52-54). Flutter 부트 전 흰 화면이 0.5~2초 보인 뒤 먹색으로 바뀌는 **화이트 플래시**가 생긴다. `manifest.json:6-7`의 background/theme 색은 Flutter 템플릿 기본값 `#0175C2`(파랑)으로 남아 있어, PWA 실행 시 파란 화면이 먼저 보인다.
 
 대안:
 1. `ThemeData(brightness: Brightness.dark, colorScheme: ColorScheme.fromSeed(... brightness: dark))`를 기반으로 하고 `dropdownMenuTheme`, `dialogTheme`, `snackBarTheme`, `textSelectionTheme`, `checkboxTheme`, `inputDecorationTheme`까지 v3 토큰으로 정의한다. 공수는 M이고 Phase 1 토큰 작업에 포함한다.
