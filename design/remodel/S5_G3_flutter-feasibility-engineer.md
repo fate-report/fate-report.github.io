@@ -1,13 +1,13 @@
 # S5 · G3 구현 가능성 게이트 — E4 Flutter 구현 엔지니어
 
-- 대상: `S4_decision_record.md` D1~D18, 페이지 P01~P09(시작·고민 포함)
+- 대상: `S4_decision_record.md` D1~D18 + §6 보정(D19·F09 라벨·F69 정본), 페이지 P01~P09(시작·고민 포함)
 - 기준 스택: Flutter 3.35.4 Web(CanvasKit, `build_web.yml`), Navigator 1.0(`MaterialApp(home:)` + `MaterialPageRoute`), provider 6.1.5, 신규 대형 패키지 없음. 현행 `google_fonts`는 D6에 따라 **제거 가능**(전량 에셋 번들).
 - 판정 기준 (graph.json G3): ① Flutter Web(CanvasKit)으로 구현 가능할 것 ② RepaintBoundary 캡처와 호환될 것(D14) ③ 성능·폰트 예산 안일 것(D6, S4 §2 모션) ④ 단계 계획(D18)과 harness 갱신이 정합할 것
 - 공수: S ≤ 1, M 2~4, L ≥ 5 인·일. 모든 경로는 `lib/manseryeok/**`, `lib/compat/**`, `lib/models/**`, `lib/services/{ai_service,prompt_builder}.dart` 수정 0을 전제로 한다(표시 계층만 변경).
 
 ---
 
-## 1. 결정별 검증 (D1~D18)
+## 1. 결정별 검증 (D1~D19)
 
 | 결정 | 구현 경로 | 공수 | 리스크 (완화) |
 |---|---|---|---|
@@ -15,7 +15,7 @@
 | **D2** 대좌 시주 40% 흐림 + `K07-R3 미반영`, 미상 쪽 해치 | `MyeongpanBoard.dual`의 시주 열에 **글자색 alpha 0.4**를 적용한다(`Opacity` 위젯 금지, saveLayer 회피). 미상 쪽은 `HatchPainter`. 반영 여부는 UI `CompatResult`에 `hourIncluded` 필드가 없으므로 **`detailedScores.containsKey('시주 보정')`**에서 파생한다(compat_engine.dart:430·447과 같은 조건, 모델 수정 0) | S | 파생 조건이 엔진과 어긋날 위험. 위젯 테스트로 "시주 보정 키 없음 ⇒ 흐림 + 라벨"을 고정 |
 | **D3** 두 사람 명판·K08·K04 버튼 항상 노출, 해설만 탭 | `_PillarConfirmCard` 2개를 세로로 항상 렌더하고, `DayMasterTile`/`ElementBars`/`DaeunRibbon`만 `int _personTab`으로 전환. 프로필 변경은 기존 `onChanged` → 부모 setState(F28 훅 input_screen.dart:59-63 불변) | S | 없음 |
 | **D4** `시작·고민`(번호 없음) → STEP 1~3 | `enum InputStage { start, birth, confirm }`(Phase 2) + `PillarStepper`는 `birth`/`confirm`에서만 `n / 3`을 표시하고 `start`는 무번호. F05·F06 Q4 문구 갱신은 Phase 2.5에서, 스모크 테스트 갱신 허용 목록으로 처리 | S | 레일 라벨과 단계 enum 불일치. enum→라벨 매핑 단일 함수 + 테스트로 완화 |
-| **D5** URL·해시 없음, PopScope, 새로고침 = 홈, 복원 안내 1줄 | `PopScope(canPop: _stage == InputStage.start, onPopInvokedWithResult: …_back())`. Navigator 1.0 + Flutter Web SingleEntry 히스토리에서 브라우저·Android 뒤로가기가 단계 뒤로가기가 된다. 새로고침 시 `home: HomeScreen()` 그대로. `InputDraft.restoreInto`(input_screen.dart:53-57)가 true를 반환하면 `수동 명식·질문은 저장되지 않았어요` 1줄 표시(문구는 copy.dart, F69). E4 v2의 해시 동기화와 `fate_report_ui_v1`(k04 플래그)은 **철회**한다 | S | iOS Safari 스와이프 뒤로가기에서 PopScope 동작은 실기기로 확인해야 한다(S5 QA 항목). 실패해도 현행과 같은 홈 복귀이므로 기능 손실은 없다 |
+| **D5** URL·해시 없음, PopScope, 새로고침 = 홈, 복원 안내 1줄 | `PopScope(canPop: _stage == InputStage.start, onPopInvokedWithResult: …_back())`. Navigator 1.0 + Flutter Web SingleEntry 히스토리에서 브라우저·Android 뒤로가기가 단계 뒤로가기가 된다. 새로고침 시 `home: HomeScreen()` 그대로. `InputDraft.restoreInto`(input_screen.dart:53-57)가 true를 반환하면 S4 §6 정본 F69 문구 `이전에 입력하던 정보를 불러왔어요. 직접 수정(K04)한 명식과 고민 문구는 저장되지 않으니 다시 확인해 주세요.` 1줄 표시(copy.dart 단일 출처). E4 v2의 해시 동기화와 `fate_report_ui_v1`(k04 플래그)은 **철회**한다 | S | iOS Safari 스와이프 뒤로가기에서 PopScope 동작은 실기기로 확인해야 한다(S5 QA 항목). 실패해도 현행과 같은 홈 복귀이므로 기능 손실은 없다 |
 | **D6** 4패밀리 6파일 번들 ≤ 1.5MB | `pubspec.yaml` `fonts:` 6개 등록, `google_fonts` 의존성 제거. 서브셋은 `scripts/build_font_subsets.*`(fonttools `pyftsubset`, 개발 머신 전용)로 생성해 `assets/fonts/`에 커밋. 한자 화이트리스트는 `lib/**` + 고정 목록(천간 10·지지 12·五行·年月日時·命確定檢保留·六十甲子)에서 추출. Hahmlet은 S4 §2에 따라 **700 정적 1파일**이면 충분하다(리드는 Plex Sans KR 600, D9). 그래서 가변 폰트 의존 위험도 사라진다. `index.html`에서 Plex Sans KR 400과 Hahmlet 700을 preload | M | ① **OFL Reserved Font Name**: IBM Plex·Nanum 계열은 서브셋(수정본) 배포 시 패밀리명 변경이 요구될 수 있다. 서브셋 스크립트에서 name 테이블을 `FR Sans`/`FR Hanja` 등으로 변경해 해소. ② KS X 1001 밖의 희귀 한글이 AI 응답에 오면 CanvasKit 네트워크 폴백으로 처리된다(캡처 전 `endOfFrame`×2 + 300ms 대기). ③ CI 게이트에서 1.5MB를 넘으면 D6 단서대로 Mono를 제거 |
 | **D7** 한글 수식·footer·대운표 = Plex Sans KR tabular, Mono = ASCII 수치 | `AppTypo.formula` = PlexSansKR + `FontFeature.tabularFigures()`. `AppTypo.mono`는 `fontFamilyFallback: ['FR Sans']` 안전망과 함께 ASCII 전용 문자열(K-코드, `HH:mm`, `n / 35`, `/ 100 (K07-R3)`, 점수)에만 적용 | S | 혼용 실수. `FormulaText`가 내부에서 스타일을 고정해 호출부 선택권을 없앤다 |
 | **D8** 날짜 드롭다운 유지, 시간만 기존 3단 휠 | `DropdownButtonFormField` ×3을 그대로 두고 v3 `dropdownMenuTheme`/`canvasColor`/`inputDecorationTheme`로 괘선 스킨을 입힌다. `ValueKey('day_…_$maxDay')`·클램핑(input_screen.dart:664, 745) 불변. 휠은 `ListWheelScrollView` 유지(harness 문자열 유지) | S | 다크 팝업 메뉴 색 누락. 갤러리 다크 골든에 드롭다운 펼침 상태 포함 |
@@ -28,7 +28,8 @@
 | **D15** 도크 + 비모달 시트(FollowUpController), F59 본문 유지 | `FollowUpController extends ChangeNotifier`(`_askFollowUp` 본문 이동만, 컨텍스트 전달 result_screen.dart:137-148 불변). 모바일은 Scaffold body `Stack` 안 `DraggableScrollableSheet(snap: true, snapSizes:[0.6,0.95])`이고, 드래그는 핸들 영역에만 둔다. `QuestionDock`(56 + SafeArea)은 bottomNavigationBar 자리. 데스크톱(≥1024)은 같은 `FollowUpPanel`을 우측 360 컬럼에. 리포트 끝 F59 헤더·안내·칩 4개는 본문 유지(캡처 밖). 시트 전용 `ScrollController`로 새 턴 자동 스크롤 | M | iOS Safari 키보드 + 시트 레이아웃(viewInsets) 불안정. `MediaQuery.viewInsetsOf` 패딩 + 실기기 QA. 실패 시 폴백은 시트 대신 본문 F59 섹션으로 `ensureVisible`(이미 본문에 있으므로 기능 손실 없음) |
 | **D16** `이전` + `맞아요, 리포트 받기` + MEDIUM 상한 고지 | 고지 조건은 공개 getter: `user.birthTimeUnknown \|\| user.hasUnresolvedBoundary`(models.dart:46, 291), 상대도 동일(:127, 294). 문구는 copy.dart | S | 없음 |
 | **D17** F63~F69 신규 표시, copy.dart 단일 출처 | `AppCopy`에 상수 추가(기존 값 불변). `HourAdjExcludedRow`, 대좌 라벨, 세운 마커, 근거 원장 표, C항목 비교(공개 getter `SajuResult.sixCharElements` saju_calculator.dart:42 — 양측 명식이 ResultScreen user/partner에 있으므로 접근 가능, 모델 수정 0), 확신도 사유 칩, K04 초기화 안내 | M | C항목 보완 화살표(+3/-3/+2) 규칙을 UI에서 재계산하지 말 것 — 개수만 표시하고 가감 판정은 `itemFormulas` C 원문을 병기(E3 G2 확인) |
-| **D18** 7단계(0→1→2→2.5→3→4→5), harness Phase 0 선반영 | E4 S3 v2 §7과 일치한다. **정합성 수정 3건**: (a) S4 §0의 "6단계" 표기 → "7단계"(2.5 포함)로 통일. (b) D5에 따라 Phase 2.5에서 해시 동기화·UI 세션 키를 빼고 `복원 안내 1줄`로 대체한다(공수 −0.5). (c) D14 오프스크린 캡처 트리는 Phase 3 컴포넌트 범위에 포함한다(공수 +1). 합계 **약 35~40 인·일**로 S4 추정 범위 안 | — | harness 갱신(§3)이 Phase 0 PR에서 빠지면 Phase 2 분할 PR이 CI 1단계에서 실패한다. Phase 0 완료 조건으로 고정 |
+| **D18** 7단계(0→1→2→2.5→3→4→5), harness Phase 0 선반영 | E4 S3 v2 §7과 일치한다. **정합성 수정 3건**: (a) S4 §0 표기는 "7단계(Phase 0~5, 2.5 포함)"로 정정 완료 — 확인함. (b) D5에 따라 Phase 2.5에서 해시 동기화·UI 세션 키를 빼고 `복원 안내 1줄`로 대체한다(공수 −0.5). (c) D14 오프스크린 캡처 트리는 Phase 3 컴포넌트 범위에 포함한다(공수 +1). 합계 **약 35~40 인·일**로 S4 추정 범위 안 | — | harness 갱신(§3)이 Phase 0 PR에서 빠지면 Phase 2 분할 PR이 CI 1단계에서 실패한다. Phase 0 완료 조건으로 고정 |
+| **D19** (S4 §6) F54 3단 달성 비율: 중립 몸통 `#B5AFA2` + 끝 캡 4px(`rate.hi/mid/lo`) + `● ◐ ○` 글리프 + 범례 | `WeightedScoreRow`: 몸통은 단색 `Container`, 끝 캡은 `Positioned` 4px 사각(정적). 등급은 `AppSignal.barGood/barMid`(0.7/0.45)와 기존 비율식(시주 보정 `(v+5)/10`, result_screen.dart:1138-1145)으로만 결정. 글리프 `● ◐ ○`는 Plex Sans KR 기호 글리프(서브셋에 U+25CF/25D0/25CB 포함 필수). 범례는 copy.dart 문구. F09 라벨(시작 `다음`·STEP 1 `명식 계산하기`·STEP 2 `이전`+`맞아요, 리포트 받기`)은 `InputStage` 버튼 분기로 S | S | `◐`(U+25D0)가 서브셋에서 빠지면 폴백 글꼴로 대체됨 → 서브셋 스크립트 고정 목록에 3글리프 추가, harness 폰트 검사에 포함 |
 
 ---
 
@@ -63,14 +64,14 @@
 
 ## 4. 종합
 
-- 구현 불가 항목: **없음.** D1~D18 모두 현 스택(Flutter Web CanvasKit, Navigator 1.0, provider, 신규 대형 패키지 0)으로 구현된다. 추가 의존성은 0개다(`google_fonts`는 오히려 제거).
+- 구현 불가 항목: **없음.** D1~D19 모두 현 스택(Flutter Web CanvasKit, Navigator 1.0, provider, 신규 대형 패키지 0)으로 구현된다. 추가 의존성은 0개다(`google_fonts`는 오히려 제거).
 - 캡처 호환(D14): 오프스크린 전용 캡처 트리 + 슬라이스 스티칭으로 440 고정 폭·pr 2.5 기본·하한 1.75·16MP/16,384px 한도·`명식 포함` 토글·애니메이션 최종값을 모두 만족한다. 화면 레이아웃(데스크톱 2컬럼·도크·시트·장 인덱스)과 독립적이다.
 - 예산(D6·모션): 폰트 추정 1.0~1.2MB(게이트 ≤ 1.5MB), 히어로 ≤ 80KB, BackdropFilter 0, 그림자 0(점등 램프 1개 예외), 무한 루프는 P06 고리 1개(재페인트 0 회전)뿐이다.
 - 조건부 이행 사항(PASS를 유지하기 위한 구현 조건, S5 QA 체크리스트로 이관):
   1. OFL Reserved Font Name 대응: 서브셋 폰트 패밀리명 변경(D6).
   2. iOS Safari 실기기 확인: PopScope 뒤로가기(D5), 시트 + 키보드(D15), Canvas2D 스티칭 저장(D14).
   3. `buildReportBody` 단일 조립 함수로 화면·캡처 트리 일치(D14·P07·P08).
-  4. S4 §0 "6단계" 표기를 "7단계"로 정정(D18 문서 정합).
+  4. D18 문서 정합: S4 §0 "7단계" 정정 확인 완료(조건 해소).
   5. D17 C항목 비교는 `sixCharElements`(saju_calculator.dart:42) 개수 표시만, 가감 판정은 엔진 수식 원문 병기(UI 재계산 금지).
 
 G3 판정: PASS

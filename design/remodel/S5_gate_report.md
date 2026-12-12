@@ -21,7 +21,7 @@
 
 ## 구현 검수로 이관되는 유지 조건 (위반 시 해당 게이트 재판정)
 - G2-C1~C4: 火/土 한자 라벨 상시, P08 검인 배지 footer 토큰 점등, 세운 입춘 기준 런타임 계산, `명식 포함` OFF 캡처에도 제외 행·수식·footer·compatNotice 포함.
-- G3-1~5: OFL 예약 폰트명 대응(서브셋 패밀리명 변경), iOS Safari 실기기(PopScope·시트 키보드·캡처 스티칭), `buildReportBody` 단일 조립 함수, C항목 비교는 `sixCharElements` 개수 표시만(UI 재계산 금지).
+- G3-1~5: OFL 예약 폰트명 대응(서브셋 패밀리명 변경), `● ◐ ○` 글리프 서브셋 포함, iOS Safari 실기기(PopScope·시트 키보드·캡처 스티칭), `buildReportBody` 단일 조립 함수, C항목 비교는 `sixCharElements` 개수 표시만(UI 재계산 금지).
 - D9 재검토: 실기기 장문 가독성 테스트 결과로 `paper` 토큰 스왑 여부 결정.
 
 ## 최종 결론
