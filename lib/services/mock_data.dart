@@ -43,8 +43,9 @@ class MockData {
         partial ? 'K04, K05, K06, K08, K09, K10' : 'K04, K06, K09, K10';
 
     final kst = SajuCalculator.nowKst();
-    final curYear = kst.year;
-    final seunYear = SajuCalculator.activeSeunYear(kst);
+    final isYearEnd = kst.month >= 11;
+    final curYear = isYearEnd ? (kst.year + 1) : kst.year;
+    final seunYear = isYearEnd ? (kst.year + 1) : SajuCalculator.activeSeunYear(kst);
     final curSeun = SajuCalculator.seunPillarOfYear(seunYear);
 
     final stemTrait = _dayMasterTrait(dm);
@@ -222,8 +223,9 @@ $callName의 사주 원국을 보면 $stemTrait 에너지가 중심을 잡고 �
         '$myName${_andParticle(myName)} $pName${_topicParticle(pName)}';
 
     final kst = SajuCalculator.nowKst();
-    final curYear = kst.year;
-    final seunYear = SajuCalculator.activeSeunYear(kst);
+    final isYearEnd = kst.month >= 11;
+    final curYear = isYearEnd ? (kst.year + 1) : kst.year;
+    final seunYear = isYearEnd ? (kst.year + 1) : SajuCalculator.activeSeunYear(kst);
     final curSeun = SajuCalculator.seunPillarOfYear(seunYear);
 
     final summaryBlock = comp.toK07SummaryBlock();

@@ -175,6 +175,23 @@ void main() {
     expect(preIpchunLock.contains('2027년 병오(丙午)년'), false);
     expect(preIpchunLock.contains('입춘 전'), true);
 
+    // 2026-12-12(연말) 시점 락이 지나간 달(1~11월) 추천 금지 및 2027년 중심 안내를 포함하는지 검증
+    final yearEndLock = PromptBuilder.buildTemporalLockBlock(
+      now: DateTime(2026, 12, 12, 16, 0),
+    );
+    expect(yearEndLock.contains('이미 지나간 과거'), true);
+    expect(yearEndLock.contains('다가오는 2027년'), true);
+
+    // 2027년 입춘 이후(2027-03-01) '올해 2026년(병오년)' 환각 + 백틱/삼중별표 자동 정제 검증
+    final cleaned2027 = JevHarnessValidator.sanitizeText(
+      '올해 2026년(병오년)에는 ***핵심*** `일간` 흐름을 보세요.',
+      now: DateTime(2027, 3, 1, 12, 0),
+    );
+    expect(cleaned2027.contains('2026년'), false);
+    expect(cleaned2027.contains('병오년'), false);
+    expect(cleaned2027.contains('`'), false);
+    expect(cleaned2027.contains('***'), false);
+
     final user = UserProfile(
       userName: '지민',
       birthDate: DateTime(1995, 5, 15),

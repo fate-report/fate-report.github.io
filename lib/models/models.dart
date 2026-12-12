@@ -169,10 +169,10 @@ enum ConfidenceStatus { ok, partial, hold }
 
 /// 코드 레벨 4인 JEV 하네스 사후 검증기 (Post-Validator)
 class JevHarnessValidator {
-  /// 이스케이프된 줄바꿈(\\n), 마크다운 헤더(###), 과거 연도 환각('올해 2024년(갑진년)' 등)을 정제
-  static String sanitizeText(String raw) {
+  /// 이스케이프된 줄바꿈(\\n), 잔여 마크다운 기호(` / ***), 과거 연도 환각('올해 2024년(갑진년)' 등)을 동적 정제
+  static String sanitizeText(String raw, {DateTime? now}) {
     if (raw.isEmpty) return '';
-    final kst = SajuCalculator.nowKst();
+    final kst = SajuCalculator.nowKst(now);
     final curY = kst.year;
     final sajuY = SajuCalculator.activeSeunYear(kst);
     final curCalGanji = SajuCalculator.seunPillarOfYear(curY);
@@ -184,37 +184,52 @@ class JevHarnessValidator {
     var s = raw
         .replaceAll(r'\n\n', '\n\n')
         .replaceAll(r'\n', '\n')
-        .replaceAll('\r\n', '\n');
+        .replaceAll('\r\n', '\n')
+        .replaceAll('***', '**')
+        .replaceAll('`', '');
 
-    // 하네스 1: '올해 2024년(갑진년)' / '올해는 2025년(을사년)' / '올해(을사년)' 등 과거 시점 오기 자동 교정
-    s = s.replaceAllMapped(
-      RegExp(
-        r'올해(는|의|인)?\s*\(?\s*202[45]년?(?:\s*\(?\s*(?:갑진|을사|甲辰|乙巳)(?:\s*\((?:甲辰|乙巳)\))?년?\s*\)?)?\s*\)?',
-      ),
-      (m) {
-        final josa = m.group(1) ?? '';
-        if (josa == '는' || josa == '인') return '올해$josa $yearDesc';
-        if (josa == '의') return '올해($yearDesc)의';
-        return '올해($yearDesc)';
-      },
-    );
-    s = s.replaceAllMapped(
-      RegExp(
-        r'올해(는|의|인)?\s*\(?\s*(?:갑진|을사|甲辰|乙巳)(?:\s*\((?:甲辰|乙巳)\))?년\s*\)?',
-      ),
-      (m) {
-        final josa = m.group(1) ?? '';
-        if (josa == '는' || josa == '인') return '올해$josa $yearDesc';
-        if (josa == '의') return '올해($yearDesc)의';
-        return '올해($yearDesc)';
-      },
-    );
-    s = s.replaceAll(
-      RegExp(
-        r'202[45]년?(?:\s*\(?\s*(?:갑진|을사|甲辰|乙巳)(?:\s*\((?:甲辰|乙巳)\))?년?\s*\)?)?\s*올해',
-      ),
-      '$curY년 올해',
-    );
+    // 하네스 1: 2024년~(curY-1)년 과거 연도 및 (sajuY-1)년 이전 간지를 '올해'로 착각한 환각을 연도 제한 없이 동적 교정
+    final staleYears = <String>[
+      for (int y = 2024; y < curY; y++) '$y',
+    ];
+    final staleGanjis = <String>[];
+    for (int y = 2024; y < sajuY; y++) {
+      final idx = ((y - 4) % 60 + 60) % 60;
+      staleGanjis.add(ganzhiFromIndex(idx));
+      staleGanjis.add(ganzhiHanjaFromIndex(idx));
+    }
+
+    if (staleYears.isNotEmpty) {
+      final yPat = staleYears.join('|');
+      final gPat = staleGanjis.isNotEmpty
+          ? '(?:\\s*\\(?\\s*(?:${staleGanjis.join('|')})(?:\\s*\\((?:${staleGanjis.join('|')})\\))?년?\\s*\\)?)?'
+          : '';
+      s = s.replaceAllMapped(
+        RegExp('올해(는|의|인)?\\s*\\(?\\s*(?:$yPat)년?$gPat\\s*\\)?'),
+        (m) {
+          final josa = m.group(1) ?? '';
+          if (josa == '는' || josa == '인') return '올해$josa $yearDesc';
+          if (josa == '의') return '올해($yearDesc)의';
+          return '올해($yearDesc)';
+        },
+      );
+      s = s.replaceAll(
+        RegExp('(?:$yPat)년?$gPat\\s*올해'),
+        '$curY년 올해',
+      );
+    }
+    if (staleGanjis.isNotEmpty) {
+      final gAlt = staleGanjis.join('|');
+      s = s.replaceAllMapped(
+        RegExp('올해(는|의|인)?\\s*\\(?\\s*(?:$gAlt)(?:\\s*\\((?:$gAlt)\\))?년\\s*\\)?'),
+        (m) {
+          final josa = m.group(1) ?? '';
+          if (josa == '는' || josa == '인') return '올해$josa $yearDesc';
+          if (josa == '의') return '올해($yearDesc)의';
+          return '올해($yearDesc)';
+        },
+      );
+    }
     return s.trim();
   }
 

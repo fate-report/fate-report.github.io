@@ -74,11 +74,20 @@ class PromptBuilder {
           '\n- 내년(${dt.year + 1}년) 1~12월 절기 월운 조견표: $nextYearMonths';
     }
 
+    final isYearEnd = dt.month >= 11;
+    final pastMonthRule = dt.month > 1
+        ? '- [지나간 달 추천 절대 금지]: 오늘은 ${dt.year}년 ${dt.month}월 ${dt.day}일입니다. ${dt.year}년 1월~${dt.month - 1}월은 이미 지나간 과거이므로 이직·연애·계약·기회 타이밍으로 절대 추천하지 마세요. 앞으로 다가올 달(${dt.year}년 ${dt.month}월 이후~${dt.year + 1}년)에서만 구체적 시기를 찍어주세요.'
+        : '- [지나간 날짜 추천 금지]: 오늘은 ${dt.year}년 ${dt.month}월 ${dt.day}일입니다. 오늘 이후 다가올 달에서만 미래 타이밍을 추천하세요.';
+    final yearEndRule = isYearEnd
+        ? '\n- [연말 센스 가이드]: 현재 ${dt.year}년이 얼마 남지 않은 연말(${dt.month}월)입니다. 사용자가 특별히 ${dt.year}년 회고를 묻지 않는 한, 곧 끝나는 ${dt.year}년 위주로 설명하지 말고 **남은 연말 마무리 포인트 + 다가오는 ${dt.year + 1}년($calNextGanji년) 핵심 흐름과 타이밍**을 중심으로 센스 있게 안내하세요.'
+        : '';
+
     return '''[0. 절대 시점 및 세운·월운·나이 기준 Lock (Temporal Hard Lock — 하네스 1 최우선 강제)]
 - 오늘 실시간 날짜(KST): ${dt.year}년 ${dt.month}월 ${dt.day}일
 $seunLine
 - '이번 달(현재 절기 월운, K02·K05)' = ${todaySaju.monthPillar}(${todaySaju.monthPillarHanja})월 | '오늘 일진' = ${todaySaju.dayPillar}(${todaySaju.dayPillarHanja})일$ageLock$monthTablesBlock
-- [절대 금지 경고]: 사전학습 데이터의 과거 시점인 "2024년(갑진년)"이나 "2025년(을사년)"을 '올해/현재'라고 부르거나 2024년 기준으로 나이와 대운을 역산하는 행위를 절대 금지합니다. 모든 '올해/이번 달/지금' 표현은 반드시 $banAnchor 기준이어야 합니다.''';
+$pastMonthRule$yearEndRule
+- [절대 금지 경고]: 사전학습 데이터의 과거 연도(2024년 갑진년, 2025년 을사년 등 ${dt.year}년 이전 연도)를 '올해/현재'라고 부르거나 과거 연도 기준으로 나이와 대운을 역산하는 행위를 절대 금지합니다. 모든 '올해/이번 달/지금' 표현은 반드시 $banAnchor 기준이어야 합니다.''';
   }
 
   /// 사용자 자유 질문(STEP 3)의 의도·도메인·형식(단문/비교/전문명리/구체적 고민)을 판별하여
@@ -96,7 +105,11 @@ $seunLine
     required String partnerName,
     required bool hasPartner,
     required bool isCompatCategory,
+    DateTime? now,
   }) {
+    final dt = SajuCalculator.nowKst(now);
+    final isYearEnd = dt.month >= 11;
+    final nextYear = dt.year + 1;
     final q = userQuestion.trim();
     final hasCustom = q.isNotEmpty;
 
@@ -113,8 +126,11 @@ $seunLine
             (q.contains('할까') && (q.contains('아니면') || q.contains('그냥'))));
 
     if (!hasCustom) {
+      final timingHeading = isYearEnd
+          ? '**다가오는 $nextYear년 관계 흐름과 맞춤 소통 전략**'
+          : '**앞으로의 관계 흐름과 맞춤 소통 전략**';
       final bodyRule = isCompatCategory
-          ? '- 정량 요약 아래에는 **첫 문장 명확한 결론**을 제시한 뒤, 굵은 소제목(예: `**두 사람이 서로에게 끌리는 진짜 이유**`, `**현실 연애와 대화에서 부딪히기 쉬운 순간**`, `**올해 관계 흐름과 맞춤 소통 전략**`)을 활용해 3~4문단(전체 650~850자 이내)으로 밀도 있게 풀어주세요. 각 문단에서 가장 핵심이 되는 구절은 `**굵은 글씨**`로 감싸 시각적 포인트를 잡아주세요.'
+          ? '- 정량 요약 아래에는 **첫 문장 명확한 결론**을 제시한 뒤, 굵은 소제목(예: `**두 사람이 서로에게 끌리는 진짜 이유**`, `**현실 연애와 대화에서 부딪히기 쉬운 순간**`, `$timingHeading`)을 활용해 3~4문단(전체 650~850자 이내)으로 밀도 있게 풀어주세요. 각 문단에서 가장 핵심이 되는 구절은 `**굵은 글씨**`로 감싸 시각적 포인트를 잡아주세요.'
           : '- 글머리 기호(•, -)나 번호 매기기(1., 2.)를 쓰지 말고, 순수 문단 줄바꿈(\\n\\n)으로만 친한 전문가가 카톡으로 이야기해 주듯 3~4개 문단(각 문단 2~3문장, 전체 650~850자 이내)으로 밀도 있게 작성하세요. 각 문단에서 가장 핵심이 되는 구절 1곳은 `**굵은 글씨**`로 감싸 시각적 포인트를 잡아주고, 하위 리스트(`goodPoints`, `riskPoints`, `actionItems`)는 각 2개씩(1문장)만 간결히 작성해 JSON 토큰 잘림을 방지하세요.';
       return (
         hasCustomQuestion: false,
@@ -130,7 +146,7 @@ $seunLine
     String domainTargetGuide = '';
     if (RegExp(r'(이직|퇴사|취업|회사|직장|부서|상사|승진|그만|면접)').hasMatch(q)) {
       domainTargetGuide =
-          '   - **[🎯 이직·직장 도메인 급소 조준]**: ① 지금 움직일지(이직/지원) vs 버틸지 첫 문장에서 7:3 이상 뚜렷한 방향타를 잡으세요. ② 사주의 `월주(직장·사회궁)`와 `관성(조직)/인성(문서·계약)`이 올해 세운·월운과 합(잔류/안정)하는지 충(이동/변동수)하는지 근거로 왜 지금 마음이 흔들리는지 짚고, ③ 위 [결정적 타이밍 월] 데이터를 바탕으로 **구체적으로 몇 월에 지원·이동해야 문서와 자리가 잡히는지** 정확한 달(月)을 찍어주세요.';
+          '   - **[🎯 이직·직장 도메인 급소 조준]**: ① 지금 움직일지(이직/지원) vs 버틸지 첫 문장에서 7:3 이상 뚜렷한 방향타를 잡으세요. ② 사주의 `월주(직장·사회궁)`와 `관성(조직)/인성(문서·계약)`이 현재·다가오는 세운 및 앞으로 12개월 월운과 합(잔류/안정)하는지 충(이동/변동수)하는지 근거로 왜 지금 마음이 흔들리는지 짚고, ③ 위 [앞으로 12개월 결정적 타이밍 월] 데이터를 바탕으로 이미 지난 달이 아닌 **앞으로 다가올 구체적 달(예: ${isYearEnd ? "$nextYear년 O월" : "O월"})**을 정확히 찍어주세요.';
     } else if (RegExp(r'(속마음|연락|재회|전남친|전여친|썸|좋아|먼저|기다|카톡|차단|생각)').hasMatch(q)) {
       domainTargetGuide =
           '   - **[🎯 연애 속마음·연락·재회 도메인 급소 조준]**: ① 상대가 지금 나를 어떻게 생각하는지(호감·미련이 남은 상태인지 vs 자존심 방어막·회피 상태인지), 그리고 **내가 지금 먼저 연락/행동해도 되는지 vs 기다려야 하는지** 첫 문장에 단호하게 결론 내리세요. ② 상대(또는 본인)의 일간·일지(배우자궁)·식상(표현력) 구조를 근거로 상대가 왜 그런 태도를 보이는지 심리를 해부하고, ③ **상대 마음이 열리는 구체적 시기(몇 월)와 상대 기질에 가장 잘 먹히는 실제 카톡 문구·대화 톤**을 콕 집어 알려주세요.';
@@ -163,7 +179,7 @@ $seunLine
       '   - **뻔한 기본 성격 서론(바넘 효과) 절대 금지**: 1문단이나 2문단에서 "회원님은 겉으로는 무던해 보여도..." 같은 기본 성향 소개로 힘을 빼지 마세요! 첫 문장부터 곧바로 "$q"의 정중앙(핵심 답)을 타격하세요.',
     );
     buffer.writeln(
-      '   - **양비론(5:5 회피) 금지 & 구체적 월(Month) 명시**: "장단점이 있으니 신중히 결정하세요"처럼 결정을 미루지 말고, 사주 원국과 월운 합·충을 근거로 어느 쪽이 유리한지 명확히 결론 내리고 구체적인 달(예: "올해 O월")을 찍어주세요.',
+      '   - **양비론(5:5 회피) 금지 & 다가올 구체적 월(Month) 명시**: "장단점이 있으니 신중히 결정하세요"처럼 결정을 미루지 말고, 사주 원국과 월운 합·충을 근거로 어느 쪽이 유리한지 명확히 결론 내리고 이미 지난 달이 아닌 다가올 구체적인 달(예: "${isYearEnd ? "$nextYear년 O월" : "${dt.year}년 O월 또는 $nextYear년 O월"}")을 찍어주세요.',
     );
     buffer.writeln(
       '   - **시각적 폰트 하이라이트(`**핵심 문장**`) 필수 적용**: 본문(`briefingBody`)의 각 문단마다 질문의 핵심을 찌르는 가장 중요한 문장이나 키워드 구절 1~2곳을 반드시 `**굵은 강조 표시**`로 감싸주세요(앱 화면에서 골드 형광펜 포인트 폰트로 렌더링됩니다).',
@@ -453,14 +469,19 @@ ${ps.toDetailedSlotText(gender: partner.partnerGender)}$compatFactSection
         ? partner.partnerName.trim()
         : '상대분';
 
+    final kstNow = SajuCalculator.nowKst();
+    final isYearEndNow = kstNow.month >= 11;
+    final periodPhrase = isYearEndNow
+        ? '남은 연말과 다가오는 ${kstNow.year + 1}년'
+        : '올해(${kstNow.year}년)와 앞으로의';
     String defaultQuestion;
     if (category == AnalysisCategory.love) {
       defaultQuestion = hasPartner
-          ? '$pName이(가) 저를 어떻게 생각하고 느끼는지, 우리 두 사람 사이의 끌림과 조심할 감정 온도차, 그리고 올해 관계 흐름과 다가가는 현실 전략을 다정하게 풀어주세요.'
-          : '제 타고난 연애 기질과 나에게 정말 잘 맞는 배우자·연인의 정서적 결(K09 축3), 그리고 올해 새로운 인연·연애 타이밍 흐름(K10)을 다정하게 풀어주세요.';
+          ? '$pName이(가) 저를 어떻게 생각하고 느끼는지, 우리 두 사람 사이의 끌림과 조심할 감정 온도차, 그리고 $periodPhrase 관계 흐름과 다가가는 현실 전략을 다정하게 풀어주세요.'
+          : '제 타고난 연애 기질과 나에게 정말 잘 맞는 배우자·연인의 정서적 결(K09 축3), 그리고 $periodPhrase 새로운 인연·연애 타이밍 흐름(K10)을 다정하게 풀어주세요.';
     } else {
       defaultQuestion =
-          '$categoryName 관점에서 제 타고난 기질, 강점, 주의할 점과 올해 흐름을 다정하게 풀어주세요.';
+          '$categoryName 관점에서 제 타고난 기질, 강점, 주의할 점과 $periodPhrase 흐름을 다정하게 풀어주세요.';
     }
 
     final intent = _analyzeQuestionIntent(

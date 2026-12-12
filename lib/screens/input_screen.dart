@@ -1959,15 +1959,23 @@ class _StepQuestion extends StatelessWidget {
   }
 
   List<String> _examples(AnalysisCategory c) {
-    final curYear = SajuCalculator.nowKst().year;
+    final nowKst = SajuCalculator.nowKst();
+    final curYear = nowKst.year;
     final nextYear = curYear + 1;
+    final isYearEnd = nowKst.month >= 11;
     switch (c) {
       case AnalysisCategory.basic:
-        return [
-          '내 타고난 강점과 올해 $curYear년 흐름이 궁금해요.',
-          '올해($curYear)랑 내년($nextYear) 중 언제가 이직·도전에 더 유리할까요?',
-          '내 사주에 맞는 일하는 방식과 재물 관리 전략을 알려주세요.',
-        ];
+        return isYearEnd
+            ? [
+                '내 타고난 강점과 다가오는 $nextYear년 흐름이 궁금해요.',
+                '올해($curYear) 마무리와 내년($nextYear) 이직·도전 타이밍을 알려주세요.',
+                '내 사주에 맞는 일하는 방식과 $nextYear년 재물 관리 전략을 알려주세요.',
+              ]
+            : [
+                '내 타고난 강점과 올해 $curYear년 흐름이 궁금해요.',
+                '올해($curYear)랑 내년($nextYear) 중 언제가 이직·도전에 더 유리할까요?',
+                '내 사주에 맞는 일하는 방식과 재물 관리 전략을 알려주세요.',
+              ];
       case AnalysisCategory.love:
         return [
           '그 사람이 저를 어떻게 생각할까요? 지금 다가가는 게 맞을까요?',

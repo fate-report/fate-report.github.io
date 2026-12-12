@@ -249,7 +249,12 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
-  String _stripBoldMarkers(String s) => s.replaceAll('**', '').trim();
+  String _stripBoldMarkers(String s) => s
+      .replaceAll(RegExp(r'^#{1,6}\s*', multiLine: true), '')
+      .replaceAll('***', '')
+      .replaceAll('**', '')
+      .replaceAll('`', '')
+      .trim();
 
   Widget _userQuestionBanner({String? directAnswer}) {
     final q = widget.userQuestion.trim();
@@ -526,13 +531,16 @@ class _ResultScreenState extends State<ResultScreen> {
       height: 1.62,
     );
 
+    final cleaned = rawLine
+        .replaceAll('***', '**')
+        .replaceAll('`', '');
     final spans = <TextSpan>[];
     final regex = RegExp(r'\*\*(.+?)\*\*', dotAll: true);
     int lastEnd = 0;
-    for (final match in regex.allMatches(rawLine)) {
+    for (final match in regex.allMatches(cleaned)) {
       if (match.start > lastEnd) {
         spans.add(TextSpan(
-          text: rawLine.substring(lastEnd, match.start).replaceAll('**', ''),
+          text: cleaned.substring(lastEnd, match.start).replaceAll('**', ''),
           style: baseStyle,
         ));
       }
@@ -542,9 +550,9 @@ class _ResultScreenState extends State<ResultScreen> {
       ));
       lastEnd = match.end;
     }
-    if (lastEnd < rawLine.length) {
+    if (lastEnd < cleaned.length) {
       spans.add(TextSpan(
-        text: rawLine.substring(lastEnd).replaceAll('**', ''),
+        text: cleaned.substring(lastEnd).replaceAll('**', ''),
         style: baseStyle,
       ));
     }
@@ -583,8 +591,7 @@ class _ResultScreenState extends State<ResultScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: lines.map((line) {
         final trimmed = line.trim();
-        final isHeadingHash =
-            trimmed.startsWith('### ') || trimmed.startsWith('## ');
+        final isHeadingHash = RegExp(r'^#{1,4}\s+').hasMatch(trimmed);
         final isBoldHeading = trimmed.startsWith('**') &&
             trimmed.endsWith('**') &&
             trimmed.length > 4 &&
@@ -685,17 +692,23 @@ class _ResultScreenState extends State<ResultScreen> {
 
   /// 하단 꼬리 질문(후속 대화) 섹션
   Widget _followUpSection() {
-    final curYear = SajuCalculator.nowKst().year;
+    final nowKst = SajuCalculator.nowKst();
+    final curYear = nowKst.year;
     final nextYear = curYear + 1;
+    final isYearEnd = nowKst.month >= 11;
     final quickQuestions = _isCompat
         ? [
-            '올해($curYear)와 내년($nextYear) 우리 관계 흐름 비교해줘',
+            isYearEnd
+                ? '다가오는 $nextYear년 우리 관계 흐름과 좋은 달 알려줘'
+                : '올해($curYear)와 내년($nextYear) 우리 관계 흐름 비교해줘',
             '명리적으로 왜 이 점수가 나왔는지 자세히 설명해줘',
             '결론만 한 줄로 짧게 요약해줘',
             '우리가 다툴 때 바로 화해하는 대화법 알려줘',
           ]
         : [
-            '올해($curYear) vs 내년($nextYear) 흐름 비교해줘',
+            isYearEnd
+                ? '다가오는 $nextYear년 흐름과 가장 좋은 달 알려줘'
+                : '올해($curYear) vs 내년($nextYear) 흐름 비교해줘',
             '명리적으로 내 사주 구조를 자세히 설명해줘',
             '결론만 한 줄로 짧게 요약해줘',
             '내 사주에 맞는 돈·재물 관리 전략 알려줘',
@@ -847,7 +860,9 @@ class _ResultScreenState extends State<ResultScreen> {
                   controller: _followUpCtrl,
                   onSubmitted: _askFollowUp,
                   decoration: InputDecoration(
-                    hintText: '추가 질문을 입력하세요 (예: 올해 이직 운은 어때?)',
+                    hintText: isYearEnd
+                        ? '추가 질문을 입력하세요 (예: $nextYear년 이직 운은 어때?)'
+                        : '추가 질문을 입력하세요 (예: 올해 이직 운은 어때?)',
                     hintStyle: AppTheme.sans(
                         size: 13, color: AppColors.mutedForeground),
                     filled: true,
