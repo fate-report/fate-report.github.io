@@ -574,7 +574,7 @@ $partnerBlock
 2. **질문 맞춤형 구조 및 문단 설계 (0절 1~4항)**:
 ${intent.directiveBlock}
 3. **하네스 4 확신도 판정**:
-   - 출생시간 미상(본인: `${s.hourUnknown}`${hasPartner ? ", 상대: `${partner?.toSaju().hourUnknown}`" : ""})이거나 K05/K08 경계 주의사항이 있으면 `confidenceLevel`을 `"MEDIUM"` 또는 `"LOW"`로 설정하고, 시주 제외 사실이나 경계 확인 안내를 자연스럽게 덧붙이세요.
+   - 출생시간 미상(본인: `${s.hourUnknown}`${hasPartner ? ", 상대: `${partner.toSaju().hourUnknown}`" : ""})이거나 K05/K08 경계 주의사항이 있으면 `confidenceLevel`을 `"MEDIUM"` 또는 `"LOW"`로 설정하고, 시주 제외 사실이나 경계 확인 안내를 자연스럽게 덧붙이세요.
 
 응답 JSON 스키마 (순수 JSON만 출력):
 {

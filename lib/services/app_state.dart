@@ -10,7 +10,20 @@ class AppState extends ChangeNotifier {
 
   final UserProfile user = UserProfile();
   final PartnerProfile partner = PartnerProfile();
-  String userQuestion = '';
+  final _questions = <AnalysisCategory, String>{};
+  final _lovePartner = PartnerProfile();
+  PartnerProfile partnerFor(AnalysisCategory c) => c == AnalysisCategory.love
+      ? _lovePartner
+      : c == AnalysisCategory.compatibility
+      ? partner
+      : PartnerProfile();
+  String? questionFor(AnalysisCategory c) => _questions[c];
+  void setQuestion(AnalysisCategory c, String text) {
+    _questions[c] = text;
+  }
+
+  String get userQuestion => questionFor(selectedCategory) ?? '';
+  set userQuestion(String text) => setQuestion(selectedCategory, text);
 
   void selectCategory(AnalysisCategory c) {
     _selectedCategory = c;

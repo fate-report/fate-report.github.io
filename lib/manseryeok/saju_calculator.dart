@@ -739,7 +739,7 @@ class SajuCalculator {
         final sameDayHourPillar =
             _hourStem(dayStem, corrHourBrIdx) + hourBranchStr;
         warnings.add(
-          '[야자시·정자시 경계] 밤 23시~24시 자시 출생입니다. 야자시 기준(${dayStem + dayBranch}일 $yajaHourPillar시)으로 계산되었으며, 정자시(23시 일주 변경) 기준으로는 [${nextDayPillar}일 $yajaHourPillar시], 당일 시두법 기준으로는 [${dayStem + dayBranch}일 $sameDayHourPillar시]가 됩니다. 사용하시는 만세력 기준에 맞춰 STEP 2에서 직접 수정할 수 있습니다.',
+          '[야자시·정자시 경계] 밤 23시~24시 자시 출생입니다. 야자시 기준(${dayStem + dayBranch}일 $yajaHourPillar시)으로 계산되었으며, 정자시(23시 일주 변경) 기준으로는 [$nextDayPillar일 $yajaHourPillar시], 당일 시두법 기준으로는 [${dayStem + dayBranch}일 $sameDayHourPillar시]가 됩니다. 사용하시는 만세력 기준에 맞춰 STEP 2에서 직접 수정할 수 있습니다.',
         );
       } else {
         hourStem = _hourStem(dayStem, corrHourBrIdx);

@@ -1,3 +1,5 @@
+import 'shore.dart';
+import 'moon.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
@@ -30,7 +32,7 @@ class SoftCard extends StatelessWidget {
         gradient: gradient,
         borderRadius: BorderRadius.circular(AppRadius.card),
         boxShadow: shadow ?? AppShadows.card,
-        border: border,
+        border: border ?? Border.all(color: rim, width: .7),
       ),
       child: child,
     );
@@ -38,7 +40,7 @@ class SoftCard extends StatelessWidget {
 }
 
 /// 그라데이션 프라이머리 버튼
-class GradientButton extends StatelessWidget {
+class GradientButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
@@ -52,46 +54,142 @@ class GradientButton extends StatelessWidget {
   });
 
   @override
+  State<GradientButton> createState() => _ActionState();
+}
+
+class _ActionState extends State<GradientButton> {
+  bool pressed = false;
+  @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.button),
-        onTap: onPressed,
-        child: Ink(
+    final hint = widget.icon == Icons.info_outline;
+    final light = hint || widget.gold;
+    final duration = Duration(
+      milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 120,
+    );
+    final radius = BorderRadius.circular(14);
+    return Listener(
+      onPointerDown: widget.onPressed == null
+          ? null
+          : (_) => setState(() => pressed = true),
+      onPointerCancel: (_) => setState(() => pressed = false),
+      onPointerUp: (_) => setState(() => pressed = false),
+      child: AnimatedScale(
+        scale: pressed ? 0.973 : 1,
+        curve: Curves.easeOutCubic,
+        duration: duration,
+        child: AnimatedContainer(
+          duration: duration,
           decoration: BoxDecoration(
-            gradient: gold ? AppGradients.gold : AppGradients.primaryBtn,
-            borderRadius: BorderRadius.circular(AppRadius.button),
-            boxShadow: gold ? AppShadows.gold : AppShadows.elevated,
+            borderRadius: radius,
+            boxShadow: pressed || hint
+                ? null
+                : [
+                    const BoxShadow(
+                      color: Color(0x20142740),
+                      blurRadius: 13,
+                      offset: Offset(0, 5),
+                    ),
+                  ],
           ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 16),
-            alignment: Alignment.center,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon,
-                      size: 18,
-                      color: gold ? AppColors.primary : Colors.white),
-                  const SizedBox(width: 8),
-                ],
-                Flexible(
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.sans(
-                      size: 15.5,
-                      weight: FontWeight.w700,
-                      color: gold ? AppColors.primary : Colors.white,
-                      height: 1.2,
-                      letterSpacing: 0.3,
+          child: Material(
+            color: Colors.transparent,
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                color: hint
+                    ? const Color(0xffeee5d4)
+                    : widget.onPressed == null
+                    ? const Color(0xff707985)
+                    : null,
+                gradient: hint || widget.onPressed == null
+                    ? null
+                    : widget.gold
+                    ? AppGradients.gold
+                    : AppGradients.primaryBtn,
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: CustomPaint(
+                  foregroundPainter: !light ? Etching(pressed: pressed) : null,
+                  child: InkWell(
+                    splashFactory: NoSplash.splashFactory,
+                    highlightColor: const Color(0x09ffffff),
+                    onTap: widget.onPressed,
+                    onHighlightChanged: (v) {
+                      if (mounted) {
+                        setState(() => pressed = v);
+                      }
+                    },
+                    borderRadius: radius,
+                    child: AnimatedContainer(
+                      duration: duration,
+                      curve: Curves.easeOut,
+                      margin: const EdgeInsets.all(4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 11,
+                      ),
+                      constraints: const BoxConstraints(minHeight: 46),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        gradient: RadialGradient(
+                          radius: 1.4,
+                          colors: [
+                            Color(pressed ? 0x4efedda1 : 0x00fedda1),
+                            const Color(0x00fedda1),
+                          ],
+                        ),
+                        border: Border.all(
+                          color: hint
+                              ? const Color(0x7cbc9155)
+                              : pressed
+                              ? const Color(0xfff8d18c)
+                              : const Color(0x91e8cb8f),
+                          width: .8,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (hint ||
+                              widget.icon == Icons.download ||
+                              widget.icon == Icons.check)
+                            Icon(
+                              widget.icon,
+                              size: 18,
+                              color: light
+                                  ? AppColors.primary
+                                  : AppColors.goldLight,
+                            )
+                          else
+                            AnimatedScale(
+                              scale: pressed ? 1.28 : 1,
+                              duration: duration,
+                              child: const MoonMark(
+                                4,
+                                size: 23,
+                                color: AppColors.goldLight,
+                              ),
+                            ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              widget.label,
+                              textAlign: TextAlign.center,
+                              style: AppTheme.sans(
+                                size: hint ? 14 : 15.5,
+                                height: 1.35,
+                                weight: FontWeight.w700,
+                                color: light ? AppColors.primary : Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -119,14 +217,19 @@ class SoftOutlineButton extends StatelessWidget {
             color: AppColors.card,
             borderRadius: BorderRadius.circular(AppRadius.button),
             border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.16), width: 1.5),
+              color: AppColors.primary.withValues(alpha: 0.16),
+              width: 1.5,
+            ),
           ),
-          child: Text(label,
-              style: AppTheme.sans(
-                  size: 15,
-                  weight: FontWeight.w600,
-                  color: AppColors.primarySoft,
-                  height: 1)),
+          child: Text(
+            label,
+            style: AppTheme.sans(
+              size: 15,
+              weight: FontWeight.w600,
+              color: AppColors.primarySoft,
+              height: 1,
+            ),
+          ),
         ),
       ),
     );
@@ -190,9 +293,10 @@ class SectionHeader extends StatelessWidget {
         Text(title, style: AppTheme.serif(size: 22, height: 1.35)),
         if (subtitle != null) ...[
           const SizedBox(height: 8),
-          Text(subtitle!,
-              style: AppTheme.sans(
-                  size: 14, color: AppColors.mutedForeground)),
+          Text(
+            subtitle!,
+            style: AppTheme.sans(size: 14, color: AppColors.mutedForeground),
+          ),
         ],
       ],
     );
@@ -225,9 +329,11 @@ class BodyText extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    return Text(text,
-        textAlign: align,
-        style: AppTheme.sans(size: size, weight: weight, color: color));
+    return Text(
+      text,
+      textAlign: align,
+      style: AppTheme.sans(size: size, weight: weight, color: color),
+    );
   }
 }
 
@@ -241,13 +347,16 @@ class ComingSoonBadge extends StatelessWidget {
         border: Border.all(color: AppColors.gold.withValues(alpha: 0.5)),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text('COMING SOON',
-          style: AppTheme.sans(
-              size: 9.5,
-              weight: FontWeight.w700,
-              color: AppColors.goldInk,
-              letterSpacing: 1.5,
-              height: 1)),
+      child: Text(
+        'COMING SOON',
+        style: AppTheme.sans(
+          size: 9.5,
+          weight: FontWeight.w700,
+          color: AppColors.goldInk,
+          letterSpacing: 1.5,
+          height: 1,
+        ),
+      ),
     );
   }
 }
@@ -257,9 +366,14 @@ class MutedLabel extends StatelessWidget {
   const MutedLabel(this.text, {super.key});
   @override
   Widget build(BuildContext context) {
-    return Text(text,
-        style: AppTheme.sans(
-            size: 13, weight: FontWeight.w500, color: AppColors.mutedForeground));
+    return Text(
+      text,
+      style: AppTheme.sans(
+        size: 13,
+        weight: FontWeight.w500,
+        color: AppColors.mutedForeground,
+      ),
+    );
   }
 }
 
@@ -271,7 +385,7 @@ class PageBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(gradient: AppGradients.page),
-      child: child,
+      child: StudioSurface(child),
     );
   }
 }
@@ -352,7 +466,10 @@ class _StaggeredRevealState extends State<StaggeredReveal>
       _ctrl.value = 1.0;
       return;
     }
-    final delayMs = (widget.index * widget.staggerMs).clamp(0, widget.maxDelayMs);
+    final delayMs = (widget.index * widget.staggerMs).clamp(
+      0,
+      widget.maxDelayMs,
+    );
     if (delayMs == 0) {
       _ctrl.forward();
     } else {
