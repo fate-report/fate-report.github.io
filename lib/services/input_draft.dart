@@ -3,7 +3,6 @@
 import 'dart:convert';
 
 import '../models/models.dart';
-import '../content/copy.dart';
 import 'input_draft_stub.dart'
     if (dart.library.js_interop) 'input_draft_web.dart';
 
@@ -13,7 +12,6 @@ class InputDraft {
   static void save(
     UserProfile u,
     PartnerProfile p, {
-    AnalysisCategory? category,
     String? userQuestion,
     bool? includePartnerInLove,
   }) {
@@ -63,59 +61,41 @@ class InputDraft {
       if (includePartnerInLove != null)
         'includePartnerInLove': includePartnerInLove,
     };
-    if (category == null) {
-      writeDraftImpl(_key, jsonEncode(data));
-      return;
-    }
-    writeDraftImpl(_key, jsonEncode({'user': data.remove('user')}));
-    writeDraftImpl('$_key.${category.name}', jsonEncode(data));
+    writeDraftImpl(_key, jsonEncode(data));
   }
 
   /// 저장된 입력이 있으면 [u], [p]에 채워 넣고 true를 돌려준다.
-  static bool restoreInto(
-    UserProfile u,
-    PartnerProfile p, {
-    AnalysisCategory? category,
-    bool restoreUser = true,
-  }) {
+  static bool restoreInto(UserProfile u, PartnerProfile p) {
     final raw = readDraftImpl(_key);
     if (raw == null || raw.isEmpty) return false;
     try {
       final data = jsonDecode(raw) as Map<String, dynamic>;
       final du = (data['user'] as Map?)?.cast<String, dynamic>() ?? const {};
-      if (category != null) {
-        data['partner'] = _extras(category)['partner'];
-      }
       final dp = (data['partner'] as Map?)?.cast<String, dynamic>() ?? const {};
       DateTime? date(Object? v) => v is String ? DateTime.tryParse(v) : null;
       List<String> strList(Object? v) =>
           v is List ? v.map((e) => e.toString()).toList() : const [];
 
-      if (restoreUser) {
-        u.userName = du['userName'] as String? ?? u.userName;
-        u.gender = du['gender'] as String? ?? u.gender;
-        u.birthDate = date(du['birthDate']) ?? u.birthDate;
-        u.calendarType = du['calendarType'] as String? ?? u.calendarType;
-        u.birthTime = du['birthTime'] as String?;
-        u.birthTimeUnknown =
-            du['birthTimeUnknown'] as bool? ?? u.birthTimeUnknown;
-        u.birthPlace = du['birthPlace'] as String?;
-        u.applyLocalTime = du['applyLocalTime'] as bool? ?? u.applyLocalTime;
-        final uManual = du['manualOverride'] as bool? ?? false;
-        u.manualOverride = uManual;
-        if (uManual) {
-          u.yearPillar = du['yearPillar'] as String?;
-          u.monthPillar = du['monthPillar'] as String?;
-          u.dayPillar = du['dayPillar'] as String?;
-          u.hourPillar = du['hourPillar'] as String?;
-          u.dayMaster = du['dayMaster'] as String?;
-          u.daeunSummary = du['daeunSummary'] as String? ?? '';
-          u.boundaryWarnings = strList(du['boundaryWarnings']);
-        }
+      u.userName = du['userName'] as String? ?? u.userName;
+      u.gender = du['gender'] as String? ?? u.gender;
+      u.birthDate = date(du['birthDate']) ?? u.birthDate;
+      u.calendarType = du['calendarType'] as String? ?? u.calendarType;
+      u.birthTime = du['birthTime'] as String?;
+      u.birthTimeUnknown = du['birthTimeUnknown'] as bool? ?? u.birthTimeUnknown;
+      u.birthPlace = du['birthPlace'] as String?;
+      u.applyLocalTime = du['applyLocalTime'] as bool? ?? u.applyLocalTime;
+      final uManual = du['manualOverride'] as bool? ?? false;
+      u.manualOverride = uManual;
+      if (uManual) {
+        u.yearPillar = du['yearPillar'] as String?;
+        u.monthPillar = du['monthPillar'] as String?;
+        u.dayPillar = du['dayPillar'] as String?;
+        u.hourPillar = du['hourPillar'] as String?;
+        u.dayMaster = du['dayMaster'] as String?;
+        u.daeunSummary = du['daeunSummary'] as String? ?? '';
+        u.boundaryWarnings = strList(du['boundaryWarnings']);
       }
-      if (dp.isEmpty) {
-        return true;
-      }
+
       p.partnerName = dp['partnerName'] as String? ?? p.partnerName;
       p.partnerGender = dp['partnerGender'] as String? ?? p.partnerGender;
       p.partnerBirthDate = date(dp['partnerBirthDate']) ?? p.partnerBirthDate;
@@ -145,23 +125,14 @@ class InputDraft {
     }
   }
 
-  static Map<String, dynamic> _extras(AnalysisCategory? category) {
+  /// 저장된 추가 UI 상태(자유 질문, 연애 상대방 포함 토글)를 읽어 돌려준다.
+  static ({String userQuestion, bool? includePartnerInLove}) readUiExtras() {
+    final raw = readDraftImpl(_key);
+    if (raw == null || raw.isEmpty) {
+      return (userQuestion: '', includePartnerInLove: null);
+    }
     try {
-      final raw = readDraftImpl(
-        category == null ? _key : '$_key.${category.name}',
-      );
-      if (raw != null) {
-        return jsonDecode(raw) as Map<String, dynamic>;
-      }
-    } catch (_) {}
-    return {};
-  }
-
-  static ({String userQuestion, bool? includePartnerInLove}) readUiExtras({
-    AnalysisCategory? category,
-  }) {
-    try {
-      final data = _extras(category);
+      final data = jsonDecode(raw) as Map<String, dynamic>;
       return (
         userQuestion: (data['userQuestion'] as String?) ?? '',
         includePartnerInLove: data['includePartnerInLove'] as bool?,

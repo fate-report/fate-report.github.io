@@ -269,7 +269,7 @@ class SajuExplainer {
           ? '올해 막 새 10년 운으로 넘어가는 전환기예요. '
           : '';
       currentStory =
-          '$transitionLead지금(${active.ageRange})은 $elPhrase 10년입니다. $theme 흐름이에요.';
+          '${transitionLead}지금(${active.ageRange})은 $elPhrase 10년입니다. $theme 흐름이에요.';
     } else if (saju.daeunSummary.contains('초년 대운 진입 전')) {
       currentBadge = '초년 대운 진입 전';
       currentStory = '아직 첫 10년 대운이 시작되기 전으로, 타고난 원국과 해마다 바뀌는 세운의 영향을 크게 받는 시기예요.';

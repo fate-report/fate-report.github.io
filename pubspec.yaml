@@ -60,17 +60,8 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  fonts:
-    - family: Noto Sans KR
-      fonts:
-        - asset: assets/fonts/NotoSansKR.ttf
-    - family: Noto Serif KR
-      fonts:
-        - asset: assets/fonts/NotoSerifKR.ttf
   assets:
-    - assets/images/guides.png
-    - assets/images/moon.png
-    - assets/images/hero_premium.jpg
+    - assets/images/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
