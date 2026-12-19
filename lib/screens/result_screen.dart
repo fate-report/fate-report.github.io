@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import '../models/models.dart';
 import '../services/ai_service.dart';
 import '../compat/compat_engine.dart';
+import '../manseryeok/ganzhi.dart';
 import '../manseryeok/saju_calculator.dart';
 import 'capture_helper.dart';
 
@@ -239,7 +240,6 @@ class _ResultScreenState extends State<ResultScreen> {
         GradientButton(
           label: '결과 이미지로 저장 (공유용)',
           icon: Icons.download,
-          gold: true,
           onPressed: _capture,
         ),
         const SizedBox(height: 24),
@@ -278,32 +278,108 @@ class _ResultScreenState extends State<ResultScreen> {
         child: child,
       );
 
+  /// 한지 카드 머리 라벨 (금빛 아이콘 + 글자, 상자 없음)
   Widget _tierBadge(String label, {IconData? icon}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-      decoration: BoxDecoration(
-        color: AppColors.gold.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 15, color: AppColors.gold),
+          const SizedBox(width: 6),
+        ],
+        Text(
+          label,
+          style: AppTheme.sans(
+            size: 12.5,
+            weight: FontWeight.w700,
+            color: AppColors.gold,
+            height: 1.2,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 결론 카드 아래 명식 띠: 네 기둥 한자를 오행 색으로 (일주는 먹색 칸)
+  Widget _miniPillarStrip(SajuResult s) {
+    final items = <(String, String?, String?)>[
+      ('년주', s.yearPillar, s.yearPillarHanja),
+      ('월주', s.monthPillar, s.monthPillarHanja),
+      ('일주', s.dayPillar, s.dayPillarHanja),
+      (
+        '시주',
+        s.hourUnknown ? null : s.hourPillar,
+        s.hourUnknown ? null : s.hourPillarHanja,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 13.5, color: AppColors.goldInk),
-            const SizedBox(width: 5),
-          ],
-          Text(
-            label,
-            style: AppTheme.sans(
-              size: 11.5,
-              weight: FontWeight.w700,
-              color: AppColors.goldInk,
-              height: 1.15,
+    ];
+    Color tone(String? element, bool onInk) {
+      final base = AppColors.elementColors[element] ?? AppColors.primary;
+      return onInk ? Color.lerp(base, Colors.white, 0.55)! : base;
+    }
+
+    return Row(
+      children: [
+        for (final (i, it) in items.indexed)
+          Expanded(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: i == 2 ? AppColors.primary : AppColors.background,
+                borderRadius: BorderRadius.circular(12),
+                border: i == 2 ? null : Border.all(color: AppColors.line),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    it.$1,
+                    style: AppTheme.sans(
+                      size: 10.5,
+                      weight: FontWeight.w600,
+                      color: i == 2
+                          ? Colors.white.withValues(alpha: 0.78)
+                          : AppColors.mutedForeground,
+                      height: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  if (it.$2 == null || it.$2!.length < 2)
+                    Text(
+                      '—',
+                      style: AppTheme.serif(
+                        size: 19,
+                        color: AppColors.mutedForeground,
+                        height: 1.1,
+                      ),
+                    )
+                  else
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (int k = 0; k < 2; k++)
+                          Text(
+                            (it.$3 != null && it.$3!.length >= 2)
+                                ? it.$3![k]
+                                : it.$2![k],
+                            style: AppTheme.serif(
+                              size: 19,
+                              weight: FontWeight.w700,
+                              color: tone(
+                                k == 0
+                                    ? stemElements[it.$2![0]]
+                                    : branchElements[it.$2![1]],
+                                i == 2,
+                              ),
+                              height: 1.1,
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -430,6 +506,8 @@ class _ResultScreenState extends State<ResultScreen> {
     final cleanTitle = _stripBoldMarkers(r.resultTitle);
     final rawVerdict =
         r.keyPoint.trim().isNotEmpty ? r.keyPoint.trim() : r.resultSummary.trim();
+    final saju = widget.user.toSaju();
+    final showPillars = saju.dayPillar.length >= 2;
 
     return SoftCard(
       padding: const EdgeInsets.all(22),
@@ -437,7 +515,17 @@ class _ResultScreenState extends State<ResultScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (hasQ) ...[
-            _tierBadge('Q. 나의 질문', icon: Icons.chat_outlined),
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _tierBadge('Q. 나의 질문', icon: Icons.chat_outlined),
+                  ),
+                ),
+                const SealStamp(size: 28),
+              ],
+            ),
             const SizedBox(height: 10),
             Text(
               '“$q”',
@@ -453,7 +541,18 @@ class _ResultScreenState extends State<ResultScreen> {
               child: Divider(height: 1, color: AppColors.muted),
             ),
           ] else ...[
-            _tierBadge('핵심 결론', icon: Icons.auto_awesome_outlined),
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _tierBadge('핵심 결론',
+                        icon: Icons.auto_awesome_outlined),
+                  ),
+                ),
+                const SealStamp(size: 28),
+              ],
+            ),
             const SizedBox(height: 12),
           ],
           if (cleanTitle.isNotEmpty)
@@ -498,6 +597,22 @@ class _ResultScreenState extends State<ResultScreen> {
                 ],
               ),
             ),
+          ],
+          if (showPillars) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Divider(height: 1, color: AppColors.line),
+            ),
+            Text(
+              '이 리포트의 명식',
+              style: AppTheme.sans(
+                size: 11.5,
+                weight: FontWeight.w600,
+                color: AppColors.mutedForeground,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _miniPillarStrip(saju),
           ],
         ],
       ),
@@ -1304,7 +1419,7 @@ class _ResultScreenState extends State<ResultScreen> {
               const Icon(Icons.forum_outlined, size: 19, color: AppColors.gold),
               const SizedBox(width: 8),
               Text(
-                '이어서 물어보기 (꼬리 질문)',
+                '이어서 물어보기',
                 style: AppTheme.serif(
                   size: 16.5,
                   weight: FontWeight.w700,
@@ -1318,35 +1433,60 @@ class _ResultScreenState extends State<ResultScreen> {
             '확인된 명식을 바탕으로 앞선 설명 반복 없이 궁금한 점만 콕 집어 이어 답해드려요.',
             style: AppTheme.sans(size: 12.5, color: AppColors.mutedForeground),
           ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: quickQuestions.map((q) {
-              return InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => _askFollowUp(q),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.muted.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                        color: AppColors.gold.withValues(alpha: 0.35)),
-                  ),
-                  child: Text(
-                    q,
-                    style: AppTheme.sans(
-                      size: 12,
-                      weight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
+          const SizedBox(height: 8),
+          for (final (i, q) in quickQuestions.indexed)
+            InkWell(
+              onTap: _chatLoading ? null : () => _askFollowUp(q),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 50),
+                decoration: BoxDecoration(
+                  border: i == quickQuestions.length - 1
+                      ? null
+                      : const Border(
+                          bottom: BorderSide(color: AppColors.line),
+                        ),
                 ),
-              );
-            }).toList(),
-          ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.muted,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${i + 1}',
+                        style: AppTheme.sans(
+                          size: 11.5,
+                          weight: FontWeight.w700,
+                          color: AppColors.goldInk,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        q,
+                        style: AppTheme.sans(
+                          size: 14,
+                          weight: FontWeight.w500,
+                          color: AppColors.primary,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: AppColors.gold,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (_chatHistory.isNotEmpty) ...[
             const SizedBox(height: 16),
             const Divider(height: 1),
