@@ -10,14 +10,20 @@ class AppCopy {
       '생년월일시와 명식(지장간·대운·세운)을 바탕으로 성향, 연애, 궁합, 진로·재물, 앞으로의 흐름을 다정하고 깊이 있게 분석합니다.';
   static const homeCtaLabel = '내 사주 리포트 시작하기';
 
-  // ── 신뢰 카드 5개 ──
+  // ── 신뢰 포인트 3개 (화면 표시 전용 · 내부 규칙 코드명 노출 없이 쉬운 말로) ──
   static const trustCards = <TrustCard>[
-    TrustCard('정밀 만세력 계산', '생년월일시와 출생지를 반영해 4주와 10년 흐름을 정확히 계산합니다.'),
-    TrustCard('4단계 교차 검증', '계산 검산·과장 방지·쉬운 말 번역·누락 점검까지 4단계를 거칩니다.'),
-    TrustCard('투명한 궁합 점수', '두 사람의 사주 글자와 오행 보완을 1점 단위 근거로 채점합니다.'),
-    TrustCard('카톡처럼 읽기 쉬운 설명', '어려운 한자 용어 대신 일상 언어와 바로 쓸 행동 팁을 드립니다.'),
-    TrustCard('경계·보류 안전장치', '절기·시간 경계나 정보가 부족할 땐 억지 단정 없이 솔직히 알립니다.'),
+    TrustCard('만세력을 직접 계산해요',
+        '절기·출생시간·출생지역까지 반영해 사주 여덟 글자를 코드로 정확히 계산해요.'),
+    TrustCard('궁합 점수에 근거가 보여요',
+        '100점 만점 점수를 네 가지 항목으로 나누고, 1점 단위 근거를 함께 보여드려요.'),
+    TrustCard('검산하고, 억지로 단정하지 않아요',
+        'AI 풀이는 네 단계 검산을 거치고, 애매한 경계 시간은 솔직하게 알려드려요.'),
   ];
+
+  // ── 홈 하단 안내 (화면 표시 전용) ──
+  static const homeNotice =
+      '이 리포트는 만세력과 명리학 해석을 바탕으로 한 참고용이에요. '
+      '건강·투자·법률·결혼·이별·합격 같은 중요한 결정을 확정하는 근거로 쓰지 마세요.';
 
   // ── 공통 주의 문구 ──
   static const commonNotice =
@@ -80,6 +86,7 @@ class FaqItem {
 /// 분석 카테고리 (4대 코어 + 꼬리질문 확장)
 enum AnalysisCategory { basic, compatibility, love, pattern }
 
+/// [questionTitle]은 홈 카드 전용이며, 의미 단위 줄바꿈(\n)을 포함한다.
 class CategoryInfo {
   final AnalysisCategory category;
   final String questionTitle;
@@ -99,27 +106,27 @@ class CategoryInfo {
 const categoryList = <CategoryInfo>[
   CategoryInfo(
     category: AnalysisCategory.compatibility,
-    questionTitle: '이 사람과 계속 만나도 될까?',
+    questionTitle: '이 사람과\n계속 만나도 될까?',
     plainName: '궁합 신호등',
     desc: '잘 맞는 점과 부딪히는 지점을 점수와 신호등으로 짚어드려요.',
     needsPartner: true,
   ),
   CategoryInfo(
     category: AnalysisCategory.love,
-    questionTitle: '그 사람이 나를 어떻게 볼까?',
+    questionTitle: '그 사람이 나를\n어떻게 볼까?',
     plainName: '연애 · 속마음',
     desc: '상대 속마음과 지금 다가가도 될 타이밍을 읽어드려요.',
     needsPartner: true,
   ),
   CategoryInfo(
     category: AnalysisCategory.pattern,
-    questionTitle: '나는 왜 비슷한 문제를 반복할까?',
+    questionTitle: '나는 왜 비슷한\n문제를 반복할까?',
     plainName: '반복 패턴 · 일 · 돈',
     desc: '자꾸 반복되는 고민의 원인과 일·돈·관계 해법을 찾아요.',
   ),
   CategoryInfo(
     category: AnalysisCategory.basic,
-    questionTitle: '내 타고난 기질과 앞으로의 흐름은?',
+    questionTitle: '내 타고난 기질과\n앞으로의 흐름은?',
     plainName: '내 사주 종합',
     desc: '타고난 성향과 앞으로 다가올 흐름을 쉽게 풀어드려요.',
   ),

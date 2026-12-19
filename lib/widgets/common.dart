@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// 프리미엄 카드 - 부드러운 음영 + 큰 라운드
+/// 한지 카드 - 얇은 결 테두리 + 부드러운 음영 + 큰 라운드.
+/// [onTap]을 주면 카드 안쪽 투명 Material에 잉크 물결이 보인다
+/// (카드 바깥에 InkWell을 두면 불투명한 카드 배경에 물결이 가려진다).
 class SoftCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -10,6 +12,7 @@ class SoftCard extends StatelessWidget {
   final Border? border;
   final List<BoxShadow>? shadow;
   final Gradient? gradient;
+  final VoidCallback? onTap;
   const SoftCard({
     super.key,
     required this.child,
@@ -18,26 +21,40 @@ class SoftCard extends StatelessWidget {
     this.border,
     this.shadow,
     this.gradient,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadius.card);
+    final content = Padding(padding: padding, child: child);
     return Container(
       width: double.infinity,
-      padding: padding,
       decoration: BoxDecoration(
         color: gradient == null ? (color ?? AppColors.card) : null,
         gradient: gradient,
-        borderRadius: BorderRadius.circular(AppRadius.card),
+        borderRadius: radius,
         boxShadow: shadow ?? AppShadows.card,
-        border: border,
+        border: border ?? Border.all(color: AppColors.line),
       ),
-      child: child,
+      child: onTap == null
+          ? content
+          : Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: radius,
+                onTap: onTap,
+                splashColor: AppColors.gold.withValues(alpha: 0.10),
+                highlightColor: AppColors.gold.withValues(alpha: 0.05),
+                hoverColor: AppColors.gold.withValues(alpha: 0.03),
+                child: content,
+              ),
+            ),
     );
   }
 }
 
-/// 그라데이션 프라이머리 버튼
+/// 기본 버튼. 기본값은 먹색, [gold]=true는 주홍 인감색 대표 행동 버튼.
 class GradientButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -73,7 +90,7 @@ class GradientButton extends StatelessWidget {
                 if (icon != null) ...[
                   Icon(icon,
                       size: 18,
-                      color: gold ? AppColors.primary : Colors.white),
+                      color: gold ? Colors.white : AppColors.goldLight),
                   const SizedBox(width: 8),
                 ],
                 Flexible(
@@ -85,7 +102,7 @@ class GradientButton extends StatelessWidget {
                     style: AppTheme.sans(
                       size: 15.5,
                       weight: FontWeight.w700,
-                      color: gold ? AppColors.primary : Colors.white,
+                      color: Colors.white,
                       height: 1.2,
                       letterSpacing: 0.3,
                     ),
@@ -118,8 +135,7 @@ class SoftOutlineButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.card,
             borderRadius: BorderRadius.circular(AppRadius.button),
-            border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.16), width: 1.5),
+            border: Border.all(color: AppColors.line, width: 1.5),
           ),
           child: Text(label,
               style: AppTheme.sans(
@@ -133,7 +149,7 @@ class SoftOutlineButton extends StatelessWidget {
   }
 }
 
-/// 얇은 금색 그라데이션 라인
+/// 황토 → 주홍으로 번지는 얇은 장식 선
 class GoldHairline extends StatelessWidget {
   final double width;
   const GoldHairline({super.key, this.width = 44});
@@ -143,7 +159,7 @@ class GoldHairline extends StatelessWidget {
       width: width,
       height: 2.5,
       decoration: BoxDecoration(
-        gradient: AppGradients.gold,
+        gradient: AppGradients.hairline,
         borderRadius: BorderRadius.circular(2),
       ),
     );
@@ -169,14 +185,14 @@ class Eyebrow extends StatelessWidget {
   }
 }
 
-/// 섹션 제목 (eyebrow + 명조 타이틀)
+/// 섹션 제목 (선택 eyebrow + 명조 타이틀)
 class SectionHeader extends StatelessWidget {
-  final String eyebrow;
+  final String? eyebrow;
   final String title;
   final String? subtitle;
   const SectionHeader({
     super.key,
-    required this.eyebrow,
+    this.eyebrow,
     required this.title,
     this.subtitle,
   });
@@ -185,16 +201,59 @@ class SectionHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Eyebrow(eyebrow),
-        const SizedBox(height: 10),
-        Text(title, style: AppTheme.serif(size: 22, height: 1.35)),
+        if (eyebrow != null) ...[
+          Eyebrow(eyebrow!),
+          const SizedBox(height: 10),
+        ],
+        Text(title, style: AppTheme.serif(size: 20, height: 1.35)),
         if (subtitle != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(subtitle!,
               style: AppTheme.sans(
-                  size: 14, color: AppColors.mutedForeground)),
+                  size: 13.5, color: AppColors.mutedForeground)),
         ],
       ],
+    );
+  }
+}
+
+/// 주홍 인감 도장 (命). 브랜드 표식이라 화면당 한두 곳에만 쓴다.
+class SealStamp extends StatelessWidget {
+  final double size;
+  final String glyph;
+  const SealStamp({super.key, this.size = 32, this.glyph = '命'});
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Transform.rotate(
+        angle: -0.05,
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.seal,
+            borderRadius: BorderRadius.circular(size * 0.2),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.seal.withValues(alpha: 0.22),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Text(
+            glyph,
+            style: AppTheme.serif(
+              size: size * 0.56,
+              weight: FontWeight.w700,
+              color: const Color(0xFFFFF4E8),
+              height: 1,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

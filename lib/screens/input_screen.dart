@@ -14,7 +14,7 @@ import '../manseryeok/birth_place.dart';
 import '../manseryeok/lunar_converter.dart';
 import 'result_screen.dart';
 
-/// 입력 화면: 기본정보 → 명식확인(K04/K08 게이트 & 직접 수정 지원) → 질문 (3단계)
+/// 입력 화면: 한 화면에 하나씩 묻는 단계형 입력 → 명식 확인(직접 수정 지원) → 질문
 class InputScreen extends StatefulWidget {
   final AnalysisCategory category;
   const InputScreen({super.key, required this.category});
@@ -23,8 +23,33 @@ class InputScreen extends StatefulWidget {
   State<InputScreen> createState() => _InputScreenState();
 }
 
+/// 입력 화면 페이지.
+/// 혼자 보는 분석(내 사주·반복 패턴·솔로 연애)은 한 화면에 질문 하나씩,
+/// 두 사람을 보는 분석(궁합·상대와 함께 보는 연애)은 사람 단위로 한 화면씩 묻는다.
+enum _InputPage {
+  lovePartner,
+  meIdentity,
+  meDate,
+  meTime,
+  mePlace,
+  meAll,
+  partnerAll,
+  confirm,
+  question,
+}
+
+/// [_PersonForm]에서 보여줄 입력 묶음.
+enum _PersonSection { identity, date, time, place }
+
+const _allPersonSections = {
+  _PersonSection.identity,
+  _PersonSection.date,
+  _PersonSection.time,
+  _PersonSection.place,
+};
+
 class _InputScreenState extends State<InputScreen> {
-  int _step = 0;
+  int _pageIndex = 0;
   bool _movingForward = true;
   AppState? _appState;
   late final UserProfile _user;
@@ -34,14 +59,26 @@ class _InputScreenState extends State<InputScreen> {
   /// '연애·속마음(love)' 카테고리에서 상대방 정보 함께 입력 여부 (솔로/상대 생일 미상 지원)
   bool _includePartnerInLove = true;
 
-  bool get _categoryAllowsPartner =>
-      categoryList.firstWhere((c) => c.category == widget.category).needsPartner;
-
   bool get _effectiveNeedsPartner {
     if (widget.category == AnalysisCategory.compatibility) return true;
     if (widget.category == AnalysisCategory.love) return _includePartnerInLove;
     return false;
   }
+
+  List<_InputPage> get _pages => [
+        if (widget.category == AnalysisCategory.love) _InputPage.lovePartner,
+        if (_effectiveNeedsPartner) ...[
+          _InputPage.meAll,
+          _InputPage.partnerAll,
+        ] else ...[
+          _InputPage.meIdentity,
+          _InputPage.meDate,
+          _InputPage.meTime,
+          _InputPage.mePlace,
+        ],
+        _InputPage.confirm,
+        _InputPage.question,
+      ];
 
   @override
   void initState() {
@@ -160,74 +197,74 @@ class _InputScreenState extends State<InputScreen> {
     return _parseTime(raw) == null;
   }
 
-  void _next() {
-    if (_step == 0) {
-      // 달력 기준에 맞춰 일자 클램핑 보정
-      if (_user.birthDate != null) {
-        _user.birthDate =
-            _clampDateForCalendar(_user.birthDate!, _user.calendarType);
-      }
-      if (_partner.partnerBirthDate != null) {
-        _partner.partnerBirthDate = _clampDateForCalendar(
-          _partner.partnerBirthDate!,
-          _partner.partnerCalendarType,
-        );
-      }
-
-      // 명식 계산 (K04 대운 및 K05/K08 경계 감지 포함)
-      if (_user.birthDate != null && !_user.manualOverride) {
-        final t = _user.birthTimeUnknown ? null : _parseTime(_user.birthTime);
-        if (t != null) {
-          _user.birthTime =
-              '${t.$1.toString().padLeft(2, '0')}:${t.$2.toString().padLeft(2, '0')}';
-        } else {
-          _user.birthTimeUnknown = true;
-        }
-        final r = SajuCalculator.calculate(
-          year: _user.birthDate!.year,
-          month: _user.birthDate!.month,
-          day: _user.birthDate!.day,
-          hour: t?.$1,
-          minute: t?.$2,
-          placeName: _user.birthPlace,
-          applyLocalTime: _user.applyLocalTime,
-          gender: _user.gender,
-          calendarType: _user.calendarType,
-        );
-        _user.applySaju(r);
-      }
-      if (_effectiveNeedsPartner &&
-          _partner.partnerBirthDate != null &&
-          !_partner.partnerManualOverride) {
-        final pt = _partner.partnerBirthTimeUnknown
-            ? null
-            : _parseTime(_partner.partnerBirthTime);
-        if (pt != null) {
-          _partner.partnerBirthTime =
-              '${pt.$1.toString().padLeft(2, '0')}:${pt.$2.toString().padLeft(2, '0')}';
-        } else {
-          _partner.partnerBirthTimeUnknown = true;
-        }
-        final r = SajuCalculator.calculate(
-          year: _partner.partnerBirthDate!.year,
-          month: _partner.partnerBirthDate!.month,
-          day: _partner.partnerBirthDate!.day,
-          hour: pt?.$1,
-          minute: pt?.$2,
-          placeName: _partner.partnerBirthPlace,
-          applyLocalTime: _partner.partnerApplyLocalTime,
-          gender: _partner.partnerGender,
-          calendarType: _partner.partnerCalendarType,
-        );
-        _partner.applySaju(r);
-      }
+  /// 기존 1단계 '명식 계산하기'에서 하던 날짜 보정 + 만세력 계산 (명식 확인 직전에 실행)
+  void _prepareSaju() {
+    // 달력 기준에 맞춰 일자 클램핑 보정
+    if (_user.birthDate != null) {
+      _user.birthDate =
+          _clampDateForCalendar(_user.birthDate!, _user.calendarType);
     }
-    if (_step < 2) {
-      setState(() {
-        _movingForward = true;
-        _step++;
-      });
-    } else {
+    if (_partner.partnerBirthDate != null) {
+      _partner.partnerBirthDate = _clampDateForCalendar(
+        _partner.partnerBirthDate!,
+        _partner.partnerCalendarType,
+      );
+    }
+
+    // 명식 계산 (K04 대운 및 K05/K08 경계 감지 포함)
+    if (_user.birthDate != null && !_user.manualOverride) {
+      final t = _user.birthTimeUnknown ? null : _parseTime(_user.birthTime);
+      if (t != null) {
+        _user.birthTime =
+            '${t.$1.toString().padLeft(2, '0')}:${t.$2.toString().padLeft(2, '0')}';
+      } else {
+        _user.birthTimeUnknown = true;
+      }
+      final r = SajuCalculator.calculate(
+        year: _user.birthDate!.year,
+        month: _user.birthDate!.month,
+        day: _user.birthDate!.day,
+        hour: t?.$1,
+        minute: t?.$2,
+        placeName: _user.birthPlace,
+        applyLocalTime: _user.applyLocalTime,
+        gender: _user.gender,
+        calendarType: _user.calendarType,
+      );
+      _user.applySaju(r);
+    }
+    if (_effectiveNeedsPartner &&
+        _partner.partnerBirthDate != null &&
+        !_partner.partnerManualOverride) {
+      final pt = _partner.partnerBirthTimeUnknown
+          ? null
+          : _parseTime(_partner.partnerBirthTime);
+      if (pt != null) {
+        _partner.partnerBirthTime =
+            '${pt.$1.toString().padLeft(2, '0')}:${pt.$2.toString().padLeft(2, '0')}';
+      } else {
+        _partner.partnerBirthTimeUnknown = true;
+      }
+      final r = SajuCalculator.calculate(
+        year: _partner.partnerBirthDate!.year,
+        month: _partner.partnerBirthDate!.month,
+        day: _partner.partnerBirthDate!.day,
+        hour: pt?.$1,
+        minute: pt?.$2,
+        placeName: _partner.partnerBirthPlace,
+        applyLocalTime: _partner.partnerApplyLocalTime,
+        gender: _partner.partnerGender,
+        calendarType: _partner.partnerCalendarType,
+      );
+      _partner.applySaju(r);
+    }
+  }
+
+  void _next() {
+    final pages = _pages;
+    final page = pages[_pageIndex.clamp(0, pages.length - 1)];
+    FocusScope.of(context).unfocus();
+    if (page == _InputPage.question) {
       Navigator.of(context).push(
         smoothRoute(
           ResultScreen(
@@ -238,56 +275,124 @@ class _InputScreenState extends State<InputScreen> {
           ),
         ),
       );
+      return;
     }
+    if (pages[_pageIndex + 1] == _InputPage.confirm) _prepareSaju();
+    setState(() {
+      _movingForward = true;
+      _pageIndex++;
+    });
   }
 
   void _back() {
-    if (_step > 0) {
+    FocusScope.of(context).unfocus();
+    if (_pageIndex > 0) {
       setState(() {
         _movingForward = false;
-        _step--;
+        _pageIndex--;
       });
     } else {
       Navigator.of(context).maybePop();
     }
   }
 
-  String? get _missingStep0Reason {
-    if (_user.gender.isEmpty) return '나의 성별을 골라 주세요';
-    if (_user.birthDate == null) return '나의 생년월일을 달력에서 골라 주세요';
-    if (_hasInvalidTimeInput(_user.birthTime, _user.birthTimeUnknown)) {
-      return '나의 출생시간을 다시 선택해 주세요';
-    }
-    if (!_user.birthTimeUnknown && _parseTime(_user.birthTime) == null) {
-      return '나의 출생시간을 고르거나 모름을 체크해 주세요';
-    }
-    if (_effectiveNeedsPartner) {
-      if (_partner.partnerGender.isEmpty) return '상대의 성별을 골라 주세요';
-      if (_partner.partnerBirthDate == null) {
-        return '상대의 생년월일을 달력에서 골라 주세요';
+  void _setIncludePartner(bool v) {
+    setState(() {
+      _includePartnerInLove = v;
+      if (!v &&
+          (_questionCtrl.text.contains('그 사람') ||
+              _questionCtrl.text.contains('먼저 연락') ||
+              _questionCtrl.text.contains('우리 사이'))) {
+        _questionCtrl.clear();
       }
-      if (_hasInvalidTimeInput(
-        _partner.partnerBirthTime,
-        _partner.partnerBirthTimeUnknown,
-      )) {
-        return '상대의 출생시간을 다시 선택해 주세요';
+    });
+  }
+
+  /// 화면에 보이는 입력 묶음만 검사해 '다음'을 막는 이유를 돌려준다.
+  String? _missingFor({
+    required String who,
+    required Set<_PersonSection> sections,
+    required String gender,
+    required DateTime? date,
+    required String? time,
+    required bool timeUnknown,
+  }) {
+    if (sections.contains(_PersonSection.identity) && gender.isEmpty) {
+      return '$who 성별을 골라 주세요';
+    }
+    if (sections.contains(_PersonSection.date) && date == null) {
+      return '$who 생년월일을 달력에서 골라 주세요';
+    }
+    if (sections.contains(_PersonSection.time)) {
+      if (_hasInvalidTimeInput(time, timeUnknown)) {
+        return '$who 출생시간을 다시 선택해 주세요';
       }
-      if (!_partner.partnerBirthTimeUnknown &&
-          _parseTime(_partner.partnerBirthTime) == null) {
-        return '상대의 출생시간을 고르거나 모름을 체크해 주세요';
+      if (!timeUnknown && _parseTime(time) == null) {
+        return '$who 출생시간을 고르거나 모름을 선택해 주세요';
       }
     }
     return null;
   }
 
-  bool get _canProceed => _step == 0 ? _missingStep0Reason == null : true;
+  String? _userMissing(Set<_PersonSection> sections) => _missingFor(
+        who: '나의',
+        sections: sections,
+        gender: _user.gender,
+        date: _user.birthDate,
+        time: _user.birthTime,
+        timeUnknown: _user.birthTimeUnknown,
+      );
+
+  String? _partnerMissing(Set<_PersonSection> sections) => _missingFor(
+        who: '상대의',
+        sections: sections,
+        gender: _partner.partnerGender,
+        date: _partner.partnerBirthDate,
+        time: _partner.partnerBirthTime,
+        timeUnknown: _partner.partnerBirthTimeUnknown,
+      );
+
+  String? _missingReason(_InputPage page) => switch (page) {
+        _InputPage.meIdentity => _userMissing(const {_PersonSection.identity}),
+        _InputPage.meDate => _userMissing(const {_PersonSection.date}),
+        _InputPage.meTime => _userMissing(const {_PersonSection.time}),
+        _InputPage.meAll => _userMissing(_allPersonSections),
+        _InputPage.partnerAll => _partnerMissing(_allPersonSections),
+        _ => null,
+      };
+
+  static String _pageLabel(_InputPage page) => switch (page) {
+        _InputPage.lovePartner => '함께 볼 사람',
+        _InputPage.meIdentity => '기본 정보',
+        _InputPage.meDate => '생년월일',
+        _InputPage.meTime => '출생시간',
+        _InputPage.mePlace => '출생지역',
+        _InputPage.meAll => '나의 정보',
+        _InputPage.partnerAll => '상대방 정보',
+        _InputPage.confirm => '명식 확인',
+        _InputPage.question => '질문',
+      };
 
   @override
   Widget build(BuildContext context) {
     final title = categoryList
         .firstWhere((c) => c.category == widget.category)
         .plainName;
-    final steps = ['기본정보', '명식 확인', '질문'];
+    final pages = _pages;
+    final index = _pageIndex.clamp(0, pages.length - 1);
+    final page = pages[index];
+    final missing = _missingReason(page);
+    final nextIsConfirm =
+        index + 1 < pages.length && pages[index + 1] == _InputPage.confirm;
+    final (label, icon) = switch (page) {
+      _ when missing != null => (missing, Icons.info_outline),
+      _InputPage.question => ('리포트 받기', Icons.auto_awesome),
+      _InputPage.confirm => ('맞아요, 다음으로', null),
+      _ when nextIsConfirm => ('명식 계산하기', Icons.auto_awesome),
+      _ => ('다음', null),
+    };
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     return Scaffold(
       body: PageBackground(
         child: SafeArea(
@@ -298,23 +403,23 @@ class _InputScreenState extends State<InputScreen> {
                 children: [
                   _TopBar(title: title, onBack: _back),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 6, 22, 0),
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          children: List.generate(steps.length, (i) {
-                            final active = i <= _step;
+                          children: List.generate(pages.length, (i) {
                             return Expanded(
                               child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 260),
+                                duration: const Duration(milliseconds: 240),
                                 curve: Curves.easeOutCubic,
                                 height: 3.5,
                                 margin:
-                                    const EdgeInsets.symmetric(horizontal: 3),
+                                    const EdgeInsets.symmetric(horizontal: 2.5),
                                 decoration: BoxDecoration(
-                                  color:
-                                      active ? AppColors.gold : AppColors.muted,
+                                  color: i <= index
+                                      ? AppColors.primary
+                                      : AppColors.line,
                                   borderRadius: BorderRadius.circular(2),
                                 ),
                               ),
@@ -323,7 +428,7 @@ class _InputScreenState extends State<InputScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          '${_step + 1} / ${steps.length} · ${steps[_step]}',
+                          '${index + 1} / ${pages.length} · ${_pageLabel(page)}',
                           style: AppTheme.sans(
                             size: 12,
                             weight: FontWeight.w500,
@@ -335,80 +440,55 @@ class _InputScreenState extends State<InputScreen> {
                     ),
                   ),
                   Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-                      child: AnimatedSwitcher(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 260),
-                        reverseDuration: const Duration(milliseconds: 180),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder: (child, animation) {
-                          final beginX = _movingForward ? 0.04 : -0.04;
-                          return FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: Tween<Offset>(
-                                begin: Offset(beginX, 0),
-                                end: Offset.zero,
-                              ).animate(animation),
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: KeyedSubtree(
-                          key: ValueKey(_step),
-                          child: _buildStep(),
-                        ),
+                    child: AnimatedSwitcher(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 260),
+                      reverseDuration: const Duration(milliseconds: 180),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      layoutBuilder: (current, previous) => Stack(
+                        fit: StackFit.expand,
+                        children: [...previous, if (current != null) current],
+                      ),
+                      transitionBuilder: (child, animation) {
+                        final beginX = _movingForward ? 0.04 : -0.04;
+                        return FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: Offset(beginX, 0),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: SingleChildScrollView(
+                        key: ValueKey(page),
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                        child: _buildPage(page),
                       ),
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
-                    child: _step == 0
-                        ? Opacity(
-                            opacity: _canProceed ? 1.0 : 0.65,
-                            child: GradientButton(
-                              label: _missingStep0Reason ?? '명식 계산하기',
-                              icon: _canProceed
-                                  ? Icons.auto_awesome
-                                  : Icons.info_outline,
-                              gold: false,
-                              onPressed: _canProceed
-                                  ? _next
-                                  : () {
-                                      final msg = _missingStep0Reason;
-                                      if (msg == null) return;
-                                      ScaffoldMessenger.of(context)
-                                        ..hideCurrentSnackBar()
-                                        ..showSnackBar(
-                                          SnackBar(content: Text('먼저 $msg.')),
-                                        );
-                                    },
-                            ),
-                          )
-                        : Row(
-                            children: [
-                              Expanded(
-                                flex: 2,
-                                child: SoftOutlineButton(
-                                    label: '이전', onPressed: _back),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                flex: 4,
-                                child: GradientButton(
-                                  label: _step == 1
-                                      ? '맞아요, 다음으로'
-                                      : '리포트 받기',
-                                  icon: _step == 2 ? Icons.auto_awesome : null,
-                                  gold: false,
-                                  onPressed: _canProceed ? _next : null,
-                                ),
-                              ),
-                            ],
-                          ),
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                    child: Opacity(
+                      opacity: missing == null ? 1.0 : 0.45,
+                      child: GradientButton(
+                        label: label,
+                        icon: icon,
+                        onPressed: missing == null
+                            ? _next
+                            : () {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(content: Text('먼저 $missing.')),
+                                  );
+                              },
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -419,34 +499,105 @@ class _InputScreenState extends State<InputScreen> {
     );
   }
 
-  Widget _buildStep() {
-    switch (_step) {
-      case 0:
-        return _StepBasicInfo(
-          category: widget.category,
-          user: _user,
-          partner: _categoryAllowsPartner ? _partner : null,
-          includePartnerInLove: _includePartnerInLove,
-          onIncludePartnerChanged: (v) {
-            setState(() {
-              _includePartnerInLove = v;
-              if (!v &&
-                  (_questionCtrl.text.contains('그 사람') ||
-                      _questionCtrl.text.contains('먼저 연락') ||
-                      _questionCtrl.text.contains('우리 사이'))) {
-                _questionCtrl.clear();
-              }
-            });
-          },
-          onChanged: () => setState(() {}),
+  Widget _buildPage(_InputPage page) {
+    switch (page) {
+      case _InputPage.lovePartner:
+        return Column(
+          children: [
+            const _StepHeader(
+              icon: Icons.favorite_outline_rounded,
+              title: '누구와 함께 볼까요?',
+              subtitle: '상대방 정보가 있으면 두 사람의 감정 온도차와\n다가갈 타이밍까지 함께 읽어드려요.',
+            ),
+            const SizedBox(height: 24),
+            _OptionTile(
+              selected: _includePartnerInLove,
+              icon: Icons.people_alt_outlined,
+              title: '상대방과 함께 분석',
+              subtitle: '두 사람의 사주로 관계의 흐름을 함께 봐요',
+              onTap: () => _setIncludePartner(true),
+            ),
+            const SizedBox(height: 10),
+            _OptionTile(
+              selected: !_includePartnerInLove,
+              icon: Icons.person_outline_rounded,
+              title: '솔로 · 내 연애운만 보기',
+              subtitle: '내 연애 성향과 인연이 오는 흐름을 봐요',
+              onTap: () => _setIncludePartner(false),
+            ),
+          ],
         );
-      case 1:
+      case _InputPage.meIdentity:
+        return _stepPage(
+          const _StepHeader(
+            icon: Icons.person_outline_rounded,
+            title: '어떻게 불러드릴까요?',
+            subtitle: '이름이나 닉네임과 성별을 알려주세요.\n성별은 대운의 흐름 방향을 정하는 데 쓰여요.',
+          ),
+          _userForm(const {_PersonSection.identity}, step: true),
+        );
+      case _InputPage.meDate:
+        return _stepPage(
+          const _StepHeader(
+            icon: Icons.calendar_month_outlined,
+            title: '태어난 날짜를 알려주세요',
+            subtitle: '양력·음력(평달·윤달) 모두 정확히 변환해 계산해요.',
+          ),
+          _userForm(const {_PersonSection.date}, step: true),
+        );
+      case _InputPage.meTime:
+        return _stepPage(
+          const _StepHeader(
+            icon: Icons.access_time_rounded,
+            title: '몇 시에 태어나셨나요?',
+            subtitle: '출생시간을 알면 시주까지 4주 8글자로 더 정확해져요.',
+          ),
+          _userForm(const {_PersonSection.time}, step: true),
+        );
+      case _InputPage.mePlace:
+        return _stepPage(
+          const _StepHeader(
+            icon: Icons.location_on_outlined,
+            title: '어디에서 태어나셨나요?',
+            subtitle: '출생지역 경도로 진태양시를 보정해요.\n모르면 비워두셔도 괜찮아요.',
+          ),
+          _userForm(const {_PersonSection.place}, step: true),
+        );
+      case _InputPage.meAll:
+        return _stepPage(
+          const _StepHeader(
+            icon: Icons.person_outline_rounded,
+            title: '나의 정보를 알려주세요',
+            subtitle: '생년월일과 출생시간으로 명식을 계산해요.',
+          ),
+          _userForm(_allPersonSections),
+        );
+      case _InputPage.partnerAll:
+        return _stepPage(
+          const _StepHeader(
+            icon: Icons.people_alt_outlined,
+            title: '상대방 정보를 알려주세요',
+            subtitle: '출생시간을 모르면 감점 없이 시주만 빼고 분석해요.',
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _RelationSelector(
+                value: _partner.relationStatus,
+                onChanged: (v) => setState(() => _partner.relationStatus = v),
+              ),
+              const SizedBox(height: 14),
+              _partnerForm(_allPersonSections),
+            ],
+          ),
+        );
+      case _InputPage.confirm:
         return _StepConfirm(
           user: _user,
           partner: _effectiveNeedsPartner ? _partner : null,
           onChanged: () => setState(() {}),
         );
-      default:
+      case _InputPage.question:
         return _StepQuestion(
           category: widget.category,
           controller: _questionCtrl,
@@ -455,7 +606,253 @@ class _InputScreenState extends State<InputScreen> {
         );
     }
   }
+
+  Widget _stepPage(Widget header, Widget body) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [header, const SizedBox(height: 24), body],
+      );
+
+  Widget _userForm(Set<_PersonSection> sections, {bool step = false}) {
+    final user = _user;
+    void changed() => setState(() {});
+    return _PersonForm(
+      label: '',
+      sections: sections,
+      inlinePickers: step,
+      name: user.userName,
+      gender: user.gender,
+      date: user.birthDate,
+      calendar: user.calendarType,
+      time: user.birthTime,
+      timeUnknown: user.birthTimeUnknown,
+      place: user.birthPlace,
+      applyLocalTime: user.applyLocalTime,
+      onName: (v) {
+        user.userName = v;
+        changed();
+      },
+      onGender: (v) {
+        user.gender = v;
+        user.manualOverride = false;
+        changed();
+      },
+      onDate: (v) {
+        user.birthDate = v;
+        user.manualOverride = false;
+        changed();
+      },
+      onCalendar: (v) {
+        user.calendarType = v;
+        if (user.birthDate != null) {
+          user.birthDate = _clampDateForCalendar(user.birthDate!, v);
+        }
+        user.manualOverride = false;
+        changed();
+      },
+      onTime: (v) {
+        user.birthTime = v;
+        user.manualOverride = false;
+        changed();
+      },
+      onTimeUnknown: (v) {
+        user.birthTimeUnknown = v;
+        user.manualOverride = false;
+        changed();
+      },
+      onPlace: (v) {
+        user.birthPlace = v;
+        user.manualOverride = false;
+        changed();
+      },
+      onApplyLocalTime: (v) {
+        user.applyLocalTime = v;
+        user.manualOverride = false;
+        changed();
+      },
+    );
+  }
+
+  Widget _partnerForm(Set<_PersonSection> sections) {
+    final partner = _partner;
+    void changed() => setState(() {});
+    return _PersonForm(
+      label: '',
+      sections: sections,
+      name: partner.partnerName,
+      gender: partner.partnerGender,
+      date: partner.partnerBirthDate,
+      calendar: partner.partnerCalendarType,
+      time: partner.partnerBirthTime,
+      timeUnknown: partner.partnerBirthTimeUnknown,
+      place: partner.partnerBirthPlace,
+      applyLocalTime: partner.partnerApplyLocalTime,
+      onName: (v) {
+        partner.partnerName = v;
+        changed();
+      },
+      onGender: (v) {
+        partner.partnerGender = v;
+        partner.partnerManualOverride = false;
+        changed();
+      },
+      onDate: (v) {
+        partner.partnerBirthDate = v;
+        partner.partnerManualOverride = false;
+        changed();
+      },
+      onCalendar: (v) {
+        partner.partnerCalendarType = v;
+        if (partner.partnerBirthDate != null) {
+          partner.partnerBirthDate =
+              _clampDateForCalendar(partner.partnerBirthDate!, v);
+        }
+        partner.partnerManualOverride = false;
+        changed();
+      },
+      onTime: (v) {
+        partner.partnerBirthTime = v;
+        partner.partnerManualOverride = false;
+        changed();
+      },
+      onTimeUnknown: (v) {
+        partner.partnerBirthTimeUnknown = v;
+        partner.partnerManualOverride = false;
+        changed();
+      },
+      onPlace: (v) {
+        partner.partnerBirthPlace = v;
+        partner.partnerManualOverride = false;
+        changed();
+      },
+      onApplyLocalTime: (v) {
+        partner.partnerApplyLocalTime = v;
+        partner.partnerManualOverride = false;
+        changed();
+      },
+    );
+  }
 }
+
+/// 단계 화면 상단 머리말 (아이콘 · 질문 · 짧은 안내)
+class _StepHeader extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  const _StepHeader({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.07),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 26, color: AppColors.primary),
+          ),
+          const SizedBox(height: 16),
+          Text(title,
+              textAlign: TextAlign.center,
+              style: AppTheme.serif(size: 23, height: 1.4)),
+          const SizedBox(height: 8),
+          Text(subtitle,
+              textAlign: TextAlign.center,
+              style: AppTheme.sans(
+                  size: 13.5, color: AppColors.mutedForeground, height: 1.55)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 큰 선택 카드 (하나만 고르는 질문용)
+class _OptionTile extends StatelessWidget {
+  final bool selected;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  const _OptionTile({
+    required this.selected,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(16);
+    return Semantics(
+      selected: selected,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Ink(
+            padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+            decoration: BoxDecoration(
+              color: selected
+                  ? AppColors.primary.withValues(alpha: 0.05)
+                  : AppColors.card,
+              borderRadius: radius,
+              border: Border.all(
+                color: selected ? AppColors.primary : AppColors.line,
+                width: selected ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(icon,
+                    size: 22,
+                    color: selected ? AppColors.primary : AppColors.gold),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: AppTheme.sans(
+                              size: 15,
+                              weight: FontWeight.w700,
+                              color: AppColors.primary,
+                              height: 1.35)),
+                      const SizedBox(height: 3),
+                      Text(subtitle,
+                          style: AppTheme.sans(
+                              size: 12.5,
+                              color: AppColors.mutedForeground,
+                              height: 1.4)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 22,
+                  color: selected ? AppColors.primary : AppColors.line,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 
 class _TopBar extends StatelessWidget {
   final String title;
@@ -486,194 +883,6 @@ class _TopBar extends StatelessWidget {
 }
 
 // ── 1단계: 기본정보 ──
-class _StepBasicInfo extends StatelessWidget {
-  final AnalysisCategory category;
-  final UserProfile user;
-  final PartnerProfile? partner;
-  final bool includePartnerInLove;
-  final ValueChanged<bool> onIncludePartnerChanged;
-  final VoidCallback onChanged;
-
-  const _StepBasicInfo({
-    required this.category,
-    required this.user,
-    required this.partner,
-    required this.includePartnerInLove,
-    required this.onIncludePartnerChanged,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final showPartnerToggle = category == AnalysisCategory.love;
-    final showPartnerForm = partner != null &&
-        (category == AnalysisCategory.compatibility ||
-            (category == AnalysisCategory.love && includePartnerInLove));
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('나의 명식 정보',
-            style: AppTheme.serif(
-                size: 20, weight: FontWeight.w700, color: AppColors.primary)),
-        const SizedBox(height: 14),
-        _PersonForm(
-          label: '',
-          name: user.userName,
-          gender: user.gender,
-          date: user.birthDate,
-          calendar: user.calendarType,
-          time: user.birthTime,
-          timeUnknown: user.birthTimeUnknown,
-          place: user.birthPlace,
-          applyLocalTime: user.applyLocalTime,
-          onName: (v) {
-            user.userName = v;
-            onChanged();
-          },
-          onGender: (v) {
-            user.gender = v;
-            user.manualOverride = false;
-            onChanged();
-          },
-          onDate: (v) {
-            user.birthDate = v;
-            user.manualOverride = false;
-            onChanged();
-          },
-          onCalendar: (v) {
-            user.calendarType = v;
-            if (user.birthDate != null) {
-              user.birthDate =
-                  _InputScreenState._clampDateForCalendar(user.birthDate!, v);
-            }
-            user.manualOverride = false;
-            onChanged();
-          },
-          onTime: (v) {
-            user.birthTime = v;
-            user.manualOverride = false;
-            onChanged();
-          },
-          onTimeUnknown: (v) {
-            user.birthTimeUnknown = v;
-            user.manualOverride = false;
-            onChanged();
-          },
-          onPlace: (v) {
-            user.birthPlace = v;
-            user.manualOverride = false;
-            onChanged();
-          },
-          onApplyLocalTime: (v) {
-            user.applyLocalTime = v;
-            user.manualOverride = false;
-            onChanged();
-          },
-        ),
-        if (showPartnerToggle) ...[
-          const SizedBox(height: 16),
-          SoftCard(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('상대방 정보 입력 여부',
-                    style: AppTheme.sans(
-                        size: 13,
-                        weight: FontWeight.w700,
-                        color: AppColors.primary)),
-                const SizedBox(height: 10),
-                _Choice(
-                  options: const {
-                    'with_partner': '상대방과 함께 분석',
-                    'solo': '솔로 · 내 연애운만 보기',
-                  },
-                  value: includePartnerInLove ? 'with_partner' : 'solo',
-                  onChanged: (v) =>
-                      onIncludePartnerChanged(v == 'with_partner'),
-                ),
-              ],
-            ),
-          ),
-        ],
-        if (showPartnerForm) ...[
-          const SizedBox(height: 22),
-          Text('상대방 명식 정보',
-              style: AppTheme.serif(
-                  size: 20, weight: FontWeight.w700, color: AppColors.primary)),
-          const SizedBox(height: 14),
-          _RelationSelector(
-            value: partner!.relationStatus,
-            onChanged: (v) {
-              partner!.relationStatus = v;
-              onChanged();
-            },
-          ),
-          const SizedBox(height: 16),
-          _PersonForm(
-            label: '',
-            name: partner!.partnerName,
-            gender: partner!.partnerGender,
-            date: partner!.partnerBirthDate,
-            calendar: partner!.partnerCalendarType,
-            time: partner!.partnerBirthTime,
-            timeUnknown: partner!.partnerBirthTimeUnknown,
-            place: partner!.partnerBirthPlace,
-            applyLocalTime: partner!.partnerApplyLocalTime,
-            onName: (v) {
-              partner!.partnerName = v;
-              onChanged();
-            },
-            onGender: (v) {
-              partner!.partnerGender = v;
-              partner!.partnerManualOverride = false;
-              onChanged();
-            },
-            onDate: (v) {
-              partner!.partnerBirthDate = v;
-              partner!.partnerManualOverride = false;
-              onChanged();
-            },
-            onCalendar: (v) {
-              partner!.partnerCalendarType = v;
-              if (partner!.partnerBirthDate != null) {
-                partner!.partnerBirthDate =
-                    _InputScreenState._clampDateForCalendar(
-                  partner!.partnerBirthDate!,
-                  v,
-                );
-              }
-              partner!.partnerManualOverride = false;
-              onChanged();
-            },
-            onTime: (v) {
-              partner!.partnerBirthTime = v;
-              partner!.partnerManualOverride = false;
-              onChanged();
-            },
-            onTimeUnknown: (v) {
-              partner!.partnerBirthTimeUnknown = v;
-              partner!.partnerManualOverride = false;
-              onChanged();
-            },
-            onPlace: (v) {
-              partner!.partnerBirthPlace = v;
-              partner!.partnerManualOverride = false;
-              onChanged();
-            },
-            onApplyLocalTime: (v) {
-              partner!.partnerApplyLocalTime = v;
-              partner!.partnerManualOverride = false;
-              onChanged();
-            },
-          ),
-        ],
-      ],
-    );
-  }
-}
-
 class _PersonForm extends StatefulWidget {
   final String label;
   final String name;
@@ -693,6 +902,12 @@ class _PersonForm extends StatefulWidget {
   final ValueChanged<String?> onPlace;
   final ValueChanged<bool> onApplyLocalTime;
 
+  /// 보여줄 입력 묶음 (기본: 전체).
+  final Set<_PersonSection> sections;
+
+  /// true면 단계형 화면용으로 달력을 화면 안에 펼치고, 출생시간은 큰 선택 카드로 묻는다.
+  final bool inlinePickers;
+
   const _PersonForm({
     required this.label,
     required this.name,
@@ -711,6 +926,8 @@ class _PersonForm extends StatefulWidget {
     required this.onTimeUnknown,
     required this.onPlace,
     required this.onApplyLocalTime,
+    this.sections = _allPersonSections,
+    this.inlinePickers = false,
   });
 
   @override
@@ -1147,8 +1364,467 @@ class _PersonFormState extends State<_PersonForm> {
     final dateSummary =
         hasDate ? _formatDateSummary(widget.date!, widget.calendar) : null;
 
+    final sections = widget.sections;
+    final step = widget.inlinePickers;
+    final dateOnly =
+        step && sections.length == 1 && sections.contains(_PersonSection.date);
+    final blocks = <Widget>[
+      if (sections.contains(_PersonSection.identity))
+        _block([
+              _fieldLabel('이름 / 닉네임'),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _nameCtrl,
+                decoration: _dec('예: 홍길동'),
+                onChanged: widget.onName,
+              ),
+              const SizedBox(height: 16),
+              _fieldLabel('성별'),
+              const SizedBox(height: 8),
+              _Choice(
+                options: const {'male': '남성', 'female': '여성'},
+                value: widget.gender,
+                onChanged: widget.onGender,
+              ),
+              if (widget.gender.isEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '성별에 따라 10년 운의 흐름 방향이 달라져서 꼭 골라 주세요.',
+                  style: AppTheme.sans(
+                      size: 12.5, color: AppColors.primarySoft, height: 1.4),
+                ),
+              ],
+        ]),
+      if (sections.contains(_PersonSection.date))
+        step
+            ? _block([
+              _fieldLabel('양력 / 음력'),
+              const SizedBox(height: 8),
+              _Choice(
+                options: const {
+                  'solar': '양력',
+                  'lunar': '음력(평달)',
+                  'lunar_leap': '음력(윤달)',
+                },
+                value: widget.calendar,
+                onChanged: widget.onCalendar,
+              ),
+              if (isLunar) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '※ 한국천문연구원 표준 만세력 기준으로 음력(평달·윤달)을 양력으로 정밀 변환합니다.',
+                  style: AppTheme.sans(
+                    size: 11.5,
+                    color: AppColors.mutedForeground,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+              if (widget.calendar == 'lunar_leap' &&
+                  widget.date != null &&
+                  LunarConverter.leapMonthOfYear(widget.date!.year) !=
+                      widget.date!.month) ...[
+                const SizedBox(height: 6),
+                Builder(
+                  builder: (context) {
+                    final leapM =
+                        LunarConverter.leapMonthOfYear(widget.date!.year);
+                    return Text(
+                      '※ ${widget.date!.year}년은 윤${widget.date!.month}월이 없어요(${leapM != null ? "윤$leapM월만 존재" : "윤달 없는 해"}). 이대로 진행하면 평달 기준으로 변환됩니다.',
+                      style: AppTheme.sans(
+                        size: 11.5,
+                        weight: FontWeight.w600,
+                        color: Colors.redAccent,
+                        height: 1.4,
+                      ),
+                    );
+                  },
+                ),
+              ],
+                const SizedBox(height: 14),
+                _inlineCalendar(),
+                if (dateSummary != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '✓ $dateSummary',
+                    style: AppTheme.sans(
+                      size: 12.5,
+                      weight: FontWeight.w600,
+                      color: AppColors.goldInk,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ])
+            : _block([
+              _fieldLabel('양력 / 음력'),
+              const SizedBox(height: 8),
+              _Choice(
+                options: const {
+                  'solar': '양력',
+                  'lunar': '음력(평달)',
+                  'lunar_leap': '음력(윤달)',
+                },
+                value: widget.calendar,
+                onChanged: widget.onCalendar,
+              ),
+              if (isLunar) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '※ 한국천문연구원 표준 만세력 기준으로 음력(평달·윤달)을 양력으로 정밀 변환합니다.',
+                  style: AppTheme.sans(
+                    size: 11.5,
+                    color: AppColors.mutedForeground,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+              if (widget.calendar == 'lunar_leap' &&
+                  widget.date != null &&
+                  LunarConverter.leapMonthOfYear(widget.date!.year) !=
+                      widget.date!.month) ...[
+                const SizedBox(height: 6),
+                Builder(
+                  builder: (context) {
+                    final leapM =
+                        LunarConverter.leapMonthOfYear(widget.date!.year);
+                    return Text(
+                      '※ ${widget.date!.year}년은 윤${widget.date!.month}월이 없어요(${leapM != null ? "윤$leapM월만 존재" : "윤달 없는 해"}). 이대로 진행하면 평달 기준으로 변환됩니다.',
+                      style: AppTheme.sans(
+                        size: 11.5,
+                        weight: FontWeight.w600,
+                        color: Colors.redAccent,
+                        height: 1.4,
+                      ),
+                    );
+                  },
+                ),
+              ],
+                const SizedBox(height: 16),
+              _fieldLabel('생년월일'),
+              const SizedBox(height: 8),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => _showBirthCalendarSheet(context),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: AppColors.muted,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: hasDate
+                          ? AppColors.gold.withValues(alpha: 0.6)
+                          : Colors.transparent,
+                      width: 1.2,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        hasDate
+                            ? Icons.event_available_rounded
+                            : Icons.calendar_month_rounded,
+                        size: 20,
+                        color: hasDate ? AppColors.signalGreen : AppColors.goldInk,
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Text(
+                          dateDisplayText,
+                          style: AppTheme.sans(
+                            size: hasDate ? 15.5 : 14,
+                            weight: hasDate ? FontWeight.w700 : FontWeight.w500,
+                            color: hasDate
+                                ? AppColors.primary
+                                : AppColors.mutedForeground,
+                            letterSpacing: hasDate ? 0.5 : 0,
+                            height: 1.25,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.card.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(
+                            color: AppColors.gold.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Text(
+                          hasDate ? '변경' : '달력',
+                          style: AppTheme.sans(
+                            size: 11.5,
+                            weight: FontWeight.w700,
+                            color: AppColors.goldInk,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (dateSummary != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '✓ $dateSummary',
+                  style: AppTheme.sans(
+                    size: 12.5,
+                    weight: FontWeight.w600,
+                    color: AppColors.goldInk,
+                    height: 1.4,
+                  ),
+                ),
+              ] else ...[
+                const SizedBox(height: 6),
+                Text(
+                  '칸을 누르면 달력이 열려 연도 · 월 · 일을 톡톡 눌러 고를 수 있어요.',
+                  style: AppTheme.sans(
+                    size: 12,
+                    color: AppColors.mutedForeground,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+              ]),
+      if (sections.contains(_PersonSection.time))
+        step
+            ? _timeChoiceBlock(invalidTime)
+            : _block([
+              _fieldLabel('출생시간'),
+              const SizedBox(height: 8),
+              Opacity(
+                opacity: widget.timeUnknown ? 0.45 : 1,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: widget.timeUnknown
+                      ? null
+                      : () => _showAnimatedTimePicker(context),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                    decoration: BoxDecoration(
+                      color: AppColors.muted,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.access_time_outlined,
+                          size: 18,
+                          color: AppColors.gold,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            layoutBuilder: (currentChild, previousChildren) =>
+                                Stack(
+                              alignment: Alignment.centerLeft,
+                              children: [
+                                ...previousChildren,
+                                if (currentChild != null) currentChild,
+                              ],
+                            ),
+                            child: Text(
+                              widget.timeUnknown
+                                  ? '출생시간 모름 (3주 6글자 기준 분석)'
+                                  : _formatDisplayTime(widget.time),
+                              key: ValueKey(
+                                '${widget.timeUnknown}_${widget.time}_${widget.place}_${widget.applyLocalTime}',
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.sans(
+                                size: 14,
+                                color: (!widget.timeUnknown &&
+                                        _InputScreenState._parseTime(widget.time) !=
+                                            null)
+                                    ? AppColors.primary
+                                    : AppColors.mutedForeground,
+                                height: 1.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 20,
+                          color: AppColors.mutedForeground,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (invalidTime) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '※ 출생시간을 다시 선택하거나 [출생시간 모름]을 체크해 주세요.',
+                  style: AppTheme.sans(
+                    size: 11.5,
+                    weight: FontWeight.w600,
+                    color: Colors.redAccent,
+                  ),
+                ),
+              ] else if (!widget.timeUnknown &&
+                  _InputScreenState._parseTime(widget.time) == null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '출생시간을 고르거나, 모르시면 아래 [출생시간 모름]을 체크해 주세요.',
+                  style: AppTheme.sans(
+                    size: 12.5,
+                    color: AppColors.primarySoft,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 6),
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => widget.onTimeUnknown(!widget.timeUnknown),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                  children: [
+                    Checkbox(
+                      value: widget.timeUnknown,
+                      activeColor: AppColors.gold,
+                      side: const BorderSide(
+                          color: AppColors.mutedForeground, width: 1.3),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4)),
+                      visualDensity: VisualDensity.compact,
+                      onChanged: (v) => widget.onTimeUnknown(v ?? false),
+                    ),
+                    Expanded(
+                      child: Text('출생시간 모름 (3주 6글자 기준 분석)',
+                          style: AppTheme.sans(
+                              size: 13,
+                              color: AppColors.mutedForeground,
+                              height: 1.3)),
+                    ),
+                  ],
+                ),
+                ),
+              ),
+              ]),
+      if (sections.contains(_PersonSection.place))
+        _block([
+              _fieldLabel('출생지역'),
+              const SizedBox(height: 8),
+              Builder(
+                builder: (context) {
+                  final selectedPlace = findBirthPlace(widget.place);
+                  final rawPlace = widget.place?.trim() ?? '';
+                  String placeLabel = !widget.applyLocalTime && rawPlace.isEmpty
+                      ? '지역시 보정 꺼짐 (해외·이북 또는 표준시 기준)'
+                      : '출생지역 선택 (전국 161개 시·군 검색)';
+                  if (selectedPlace != null) {
+                    final displayTitle = (selectedPlace.region ==
+                                selectedPlace.name ||
+                            selectedPlace.name
+                                .startsWith('${selectedPlace.region} '))
+                        ? selectedPlace.name
+                        : '${selectedPlace.region} · ${selectedPlace.name}';
+                    final offsetMin = trueSolarOffsetMinutes(
+                      selectedPlace.name,
+                      birthDate: _solarDate,
+                    ).round();
+                    placeLabel =
+                        '$displayTitle (진태양시 ${_formatSolarOffset(offsetMin)})';
+                  } else if (rawPlace.isNotEmpty) {
+                    placeLabel = rawPlace;
+                  }
+                  final hasPlace = rawPlace.isNotEmpty;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _showBirthPlacePicker(context),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 15,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.muted,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 18,
+                            color: AppColors.gold,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              placeLabel,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.sans(
+                                size: 14,
+                                color: hasPlace
+                                    ? AppColors.primary
+                                    : AppColors.mutedForeground,
+                                height: 1.2,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 20,
+                            color: AppColors.mutedForeground,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+              if (findBirthPlace(widget.place) == null && widget.applyLocalTime) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '고르지 않으면 서울 기준으로 태어난 시간을 보정해요.',
+                  style: AppTheme.sans(
+                      size: 12.5, color: AppColors.primarySoft, height: 1.4),
+                ),
+              ],
+              const SizedBox(height: 8),
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => widget.onApplyLocalTime(!widget.applyLocalTime),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                  children: [
+                    Checkbox(
+                      value: widget.applyLocalTime,
+                      activeColor: AppColors.gold,
+                      side: const BorderSide(
+                          color: AppColors.mutedForeground, width: 1.3),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4)),
+                      visualDensity: VisualDensity.compact,
+                      onChanged: (v) => widget.onApplyLocalTime(v ?? true),
+                    ),
+                    Expanded(
+                      child: Text('지역시(진태양시) 보정 적용',
+                          style: AppTheme.sans(
+                              size: 13,
+                              color: AppColors.mutedForeground,
+                              height: 1.3)),
+                    ),
+                  ],
+                ),
+                ),
+              ),
+        ]),
+    ];
+
     return SoftCard(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(dateOnly ? 14 : 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1157,390 +1833,69 @@ class _PersonFormState extends State<_PersonForm> {
                 style: AppTheme.serif(size: 16, weight: FontWeight.w700)),
             const SizedBox(height: 14),
           ],
-          _fieldLabel('이름 / 닉네임'),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _nameCtrl,
-            decoration: _dec('예: 홍길동'),
-            onChanged: widget.onName,
-          ),
-          const SizedBox(height: 16),
-          _fieldLabel('성별'),
-          const SizedBox(height: 8),
-          _Choice(
-            options: const {'male': '남성', 'female': '여성'},
-            value: widget.gender,
-            onChanged: widget.onGender,
-          ),
-          if (widget.gender.isEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              '성별에 따라 10년 운의 흐름 방향이 달라져서 꼭 골라 주세요.',
-              style: AppTheme.sans(
-                  size: 12.5, color: AppColors.primarySoft, height: 1.4),
-            ),
+          for (int i = 0; i < blocks.length; i++) ...[
+            if (i > 0) const SizedBox(height: 16),
+            blocks[i],
           ],
-          const SizedBox(height: 16),
-          _fieldLabel('양력 / 음력'),
-          const SizedBox(height: 8),
-          _Choice(
-            options: const {
-              'solar': '양력',
-              'lunar': '음력(평달)',
-              'lunar_leap': '음력(윤달)',
-            },
-            value: widget.calendar,
-            onChanged: widget.onCalendar,
-          ),
-          if (isLunar) ...[
-            const SizedBox(height: 8),
-            Text(
-              '※ 한국천문연구원 표준 만세력 기준으로 음력(평달·윤달)을 양력으로 정밀 변환합니다.',
-              style: AppTheme.sans(
-                size: 11.5,
-                color: AppColors.mutedForeground,
-                height: 1.4,
-              ),
-            ),
-          ],
-          if (widget.calendar == 'lunar_leap' &&
-              widget.date != null &&
-              LunarConverter.leapMonthOfYear(widget.date!.year) !=
-                  widget.date!.month) ...[
-            const SizedBox(height: 6),
-            Builder(
-              builder: (context) {
-                final leapM =
-                    LunarConverter.leapMonthOfYear(widget.date!.year);
-                return Text(
-                  '※ ${widget.date!.year}년은 윤${widget.date!.month}월이 없어요(${leapM != null ? "윤$leapM월만 존재" : "윤달 없는 해"}). 이대로 진행하면 평달 기준으로 변환됩니다.',
-                  style: AppTheme.sans(
-                    size: 11.5,
-                    weight: FontWeight.w600,
-                    color: Colors.redAccent,
-                    height: 1.4,
-                  ),
-                );
-              },
-            ),
-          ],
-          const SizedBox(height: 16),
-          _fieldLabel('생년월일'),
-          const SizedBox(height: 8),
-          InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => _showBirthCalendarSheet(context),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.muted,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: hasDate
-                      ? AppColors.gold.withValues(alpha: 0.6)
-                      : Colors.transparent,
-                  width: 1.2,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    hasDate
-                        ? Icons.event_available_rounded
-                        : Icons.calendar_month_rounded,
-                    size: 20,
-                    color: hasDate ? AppColors.signalGreen : AppColors.goldInk,
-                  ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Text(
-                      dateDisplayText,
-                      style: AppTheme.sans(
-                        size: hasDate ? 15.5 : 14,
-                        weight: hasDate ? FontWeight.w700 : FontWeight.w500,
-                        color: hasDate
-                            ? AppColors.primary
-                            : AppColors.mutedForeground,
-                        letterSpacing: hasDate ? 0.5 : 0,
-                        height: 1.25,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: AppColors.card.withValues(alpha: 0.85),
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(
-                        color: AppColors.gold.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Text(
-                      hasDate ? '변경' : '달력',
-                      style: AppTheme.sans(
-                        size: 11.5,
-                        weight: FontWeight.w700,
-                        color: AppColors.goldInk,
-                        height: 1.1,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (dateSummary != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              '✓ $dateSummary',
-              style: AppTheme.sans(
-                size: 12.5,
-                weight: FontWeight.w600,
-                color: AppColors.goldInk,
-                height: 1.4,
-              ),
-            ),
-          ] else ...[
-            const SizedBox(height: 6),
-            Text(
-              '칸을 누르면 달력이 열려 연도 · 월 · 일을 톡톡 눌러 고를 수 있어요.',
-              style: AppTheme.sans(
-                size: 12,
-                color: AppColors.mutedForeground,
-                height: 1.4,
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          _fieldLabel('출생시간'),
-          const SizedBox(height: 8),
-          Opacity(
-            opacity: widget.timeUnknown ? 0.45 : 1,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: widget.timeUnknown
-                  ? null
-                  : () => _showAnimatedTimePicker(context),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-                decoration: BoxDecoration(
-                  color: AppColors.muted,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.access_time_outlined,
-                      size: 18,
-                      color: AppColors.gold,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        layoutBuilder: (currentChild, previousChildren) =>
-                            Stack(
-                          alignment: Alignment.centerLeft,
-                          children: [
-                            ...previousChildren,
-                            if (currentChild != null) currentChild,
-                          ],
-                        ),
-                        child: Text(
-                          widget.timeUnknown
-                              ? '출생시간 모름 (3주 6글자 기준 분석)'
-                              : _formatDisplayTime(widget.time),
-                          key: ValueKey(
-                            '${widget.timeUnknown}_${widget.time}_${widget.place}_${widget.applyLocalTime}',
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.sans(
-                            size: 14,
-                            color: (!widget.timeUnknown &&
-                                    _InputScreenState._parseTime(widget.time) !=
-                                        null)
-                                ? AppColors.primary
-                                : AppColors.mutedForeground,
-                            height: 1.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 20,
-                      color: AppColors.mutedForeground,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (invalidTime) ...[
-            const SizedBox(height: 6),
-            Text(
-              '※ 출생시간을 다시 선택하거나 [출생시간 모름]을 체크해 주세요.',
-              style: AppTheme.sans(
-                size: 11.5,
-                weight: FontWeight.w600,
-                color: Colors.redAccent,
-              ),
-            ),
-          ] else if (!widget.timeUnknown &&
-              _InputScreenState._parseTime(widget.time) == null) ...[
-            const SizedBox(height: 6),
-            Text(
-              '출생시간을 고르거나, 모르시면 아래 [출생시간 모름]을 체크해 주세요.',
-              style: AppTheme.sans(
-                size: 12.5,
-                color: AppColors.primarySoft,
-                height: 1.4,
-              ),
-            ),
-          ],
-          const SizedBox(height: 6),
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => widget.onTimeUnknown(!widget.timeUnknown),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Row(
-              children: [
-                Checkbox(
-                  value: widget.timeUnknown,
-                  activeColor: AppColors.gold,
-                  side: const BorderSide(
-                      color: AppColors.mutedForeground, width: 1.3),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4)),
-                  visualDensity: VisualDensity.compact,
-                  onChanged: (v) => widget.onTimeUnknown(v ?? false),
-                ),
-                Expanded(
-                  child: Text('출생시간 모름 (3주 6글자 기준 분석)',
-                      style: AppTheme.sans(
-                          size: 13,
-                          color: AppColors.mutedForeground,
-                          height: 1.3)),
-                ),
-              ],
-            ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _fieldLabel('출생지역'),
-          const SizedBox(height: 8),
-          Builder(
-            builder: (context) {
-              final selectedPlace = findBirthPlace(widget.place);
-              final rawPlace = widget.place?.trim() ?? '';
-              String placeLabel = !widget.applyLocalTime && rawPlace.isEmpty
-                  ? '지역시 보정 꺼짐 (해외·이북 또는 표준시 기준)'
-                  : '출생지역 선택 (전국 161개 시·군 검색)';
-              if (selectedPlace != null) {
-                final displayTitle = (selectedPlace.region ==
-                            selectedPlace.name ||
-                        selectedPlace.name
-                            .startsWith('${selectedPlace.region} '))
-                    ? selectedPlace.name
-                    : '${selectedPlace.region} · ${selectedPlace.name}';
-                final offsetMin = trueSolarOffsetMinutes(
-                  selectedPlace.name,
-                  birthDate: _solarDate,
-                ).round();
-                placeLabel =
-                    '$displayTitle (진태양시 ${_formatSolarOffset(offsetMin)})';
-              } else if (rawPlace.isNotEmpty) {
-                placeLabel = rawPlace;
-              }
-              final hasPlace = rawPlace.isNotEmpty;
-              return InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => _showBirthPlacePicker(context),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 15,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.muted,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.location_on_outlined,
-                        size: 18,
-                        color: AppColors.gold,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          placeLabel,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.sans(
-                            size: 14,
-                            color: hasPlace
-                                ? AppColors.primary
-                                : AppColors.mutedForeground,
-                            height: 1.2,
-                          ),
-                        ),
-                      ),
-                      const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 20,
-                        color: AppColors.mutedForeground,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-          if (findBirthPlace(widget.place) == null && widget.applyLocalTime) ...[
-            const SizedBox(height: 6),
-            Text(
-              '고르지 않으면 서울 기준으로 태어난 시간을 보정해요.',
-              style: AppTheme.sans(
-                  size: 12.5, color: AppColors.primarySoft, height: 1.4),
-            ),
-          ],
-          const SizedBox(height: 8),
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => widget.onApplyLocalTime(!widget.applyLocalTime),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Row(
-              children: [
-                Checkbox(
-                  value: widget.applyLocalTime,
-                  activeColor: AppColors.gold,
-                  side: const BorderSide(
-                      color: AppColors.mutedForeground, width: 1.3),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4)),
-                  visualDensity: VisualDensity.compact,
-                  onChanged: (v) => widget.onApplyLocalTime(v ?? true),
-                ),
-                Expanded(
-                  child: Text('지역시(진태양시) 보정 적용',
-                      style: AppTheme.sans(
-                          size: 13,
-                          color: AppColors.mutedForeground,
-                          height: 1.3)),
-                ),
-              ],
-            ),
-            ),
-          ),
         ],
       ),
     );
+  }
+
+  Widget _block(List<Widget> children) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      );
+
+  /// 단계형 화면: 바텀시트 대신 화면 안에 바로 펼쳐지는 만세력 달력.
+  /// 양력/음력을 바꾸면 그 기준으로 달력을 새로 그린다.
+  Widget _inlineCalendar() => _BirthCalendar(
+        key: ValueKey('inline-calendar-${widget.calendar}'),
+        initial: widget.date ?? DateTime(1995, 5, 15),
+        calendar: widget.calendar,
+        inline: true,
+        hasValue: widget.date != null,
+        onSelected: (selected) {
+          if (selected.asSolar) widget.onCalendar('solar');
+          widget.onDate(selected.date);
+        },
+      );
+
+  /// 단계형 화면: 출생시간을 "알아요(휠로 선택) / 몰라요" 큰 카드로 묻는다.
+  Widget _timeChoiceBlock(bool invalidTime) {
+    final hasTime = _InputScreenState._parseTime(widget.time) != null;
+    final known = !widget.timeUnknown && hasTime;
+    return _block([
+      _OptionTile(
+        selected: known,
+        icon: Icons.access_time_outlined,
+        title: known ? _formatDisplayTime(widget.time) : '출생시간을 알아요',
+        subtitle: known ? '눌러서 다시 고를 수 있어요' : '오전/오후 · 시 · 분을 휠로 골라요',
+        onTap: () {
+          if (widget.timeUnknown) widget.onTimeUnknown(false);
+          _showAnimatedTimePicker(context);
+        },
+      ),
+      const SizedBox(height: 10),
+      _OptionTile(
+        selected: widget.timeUnknown,
+        icon: Icons.help_outline_rounded,
+        title: '출생시간을 몰라요',
+        subtitle: '시주 없이 3주 6글자로 분석해요',
+        onTap: () => widget.onTimeUnknown(true),
+      ),
+      if (invalidTime) ...[
+        const SizedBox(height: 8),
+        Text(
+          '※ 출생시간을 다시 선택하거나 [출생시간을 몰라요]를 골라 주세요.',
+          style: AppTheme.sans(
+            size: 11.5,
+            weight: FontWeight.w600,
+            color: Colors.redAccent,
+          ),
+        ),
+      ],
+    ]);
   }
 
   InputDecoration _dec(String hint, {Widget? prefixIcon}) => InputDecoration(
@@ -1665,19 +2020,16 @@ class _StepConfirm extends StatelessWidget {
   Widget build(BuildContext context) {
     final mySaju = user.toSaju();
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('이 값이 맞나요?',
-            style: AppTheme.serif(
-                size: 21, weight: FontWeight.w700, color: AppColors.primary)),
-        const SizedBox(height: 6),
-        Text(
-          '만세력으로 자동 계산된 명식입니다. 다르면 직접 수정할 수 있어요.',
-          style: AppTheme.sans(size: 13.5, color: AppColors.mutedForeground),
+        const _StepHeader(
+          icon: Icons.grid_view_rounded,
+          title: '명식을 확인해 주세요',
+          subtitle: '만세력으로 계산한 사주 여덟 글자예요.\n알고 계신 명식과 다르면 [수정]으로 고칠 수 있어요.',
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
         _PillarConfirmCard(
-          title: '나의 명식 (${user.userName.isEmpty ? "본인" : user.userName})',
+          title: user.userName.isEmpty ? '나의 명식' : '${user.userName}님의 명식',
           personName: user.userName,
           saju: mySaju,
           isManualOverride: user.manualOverride,
@@ -1733,10 +2085,12 @@ class _StepConfirm extends StatelessWidget {
         if (partner != null) ...[
           const SizedBox(height: 14),
           _PillarConfirmCard(
-            title:
-                '상대의 명식 (${partner!.partnerName.isEmpty ? "상대" : partner!.partnerName})',
+            title: partner!.partnerName.isEmpty
+                ? '상대방의 명식'
+                : '${partner!.partnerName}님의 명식',
             personName: partner!.partnerName,
             saju: partner!.toSaju(),
+            isSelf: false,
             isManualOverride: partner!.partnerManualOverride,
             onResetAuto: partner!.partnerBirthDate == null
                 ? null
@@ -1762,7 +2116,7 @@ class _StepConfirm extends StatelessWidget {
                   },
             onEdit: () => _showEditDialog(
               context: context,
-              label: '상대 명식 직접 수정',
+              label: '상대방 명식 직접 수정',
               initialY: partner!.partnerYearPillar ?? '',
               initialM: partner!.partnerMonthPillar ?? '',
               initialD: partner!.partnerDayPillar ?? '',
@@ -1917,17 +2271,14 @@ class _StepQuestion extends StatelessWidget {
   Widget build(BuildContext context) {
     final examples = _examples(category);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('무엇이 가장 궁금하신가요?',
-            style: AppTheme.serif(
-                size: 21, weight: FontWeight.w700, color: AppColors.primary)),
-        const SizedBox(height: 6),
-        Text(
-          '구체적으로 적을수록 질문에 꼭 맞춘 현실적인 답을 드릴 수 있어요. (선택)',
-          style: AppTheme.sans(size: 13.5, color: AppColors.mutedForeground),
+        const _StepHeader(
+          icon: Icons.chat_bubble_outline_rounded,
+          title: '무엇이 가장 궁금하신가요?',
+          subtitle: '구체적으로 적을수록 꼭 맞춘 답을 드려요.\n비워두셔도 괜찮아요.',
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
         SoftCard(
           padding: const EdgeInsets.all(14),
           child: TextField(
@@ -2391,12 +2742,17 @@ class _BirthTimePickerDialogState extends State<_BirthTimePickerDialog> {
   }
 }
 
-/// STEP 2 명식 확인 카드 — 4주 팩트 + 대화체 초보자 쉬운 해설 + 접힘식 전체 대운표
+/// 명식 확인 카드 — 사주 여덟 글자(오행 색) + 쉬운 해설 + 가로 대운 흐름
 class _PillarConfirmCard extends StatefulWidget {
   final String title;
   final String personName;
   final SajuResult saju;
   final VoidCallback onEdit;
+
+  /// 본인 카드인지 (상대방 카드는 '나' 대신 '상대'로 표기).
+  final bool isSelf;
+
+  /// 직접 수정한 명식이면 '자동 복원' 버튼을 보여준다.
   final bool isManualOverride;
   final VoidCallback? onResetAuto;
 
@@ -2405,6 +2761,7 @@ class _PillarConfirmCard extends StatefulWidget {
     required this.personName,
     required this.saju,
     required this.onEdit,
+    this.isSelf = true,
     this.isManualOverride = false,
     this.onResetAuto,
   });
@@ -2414,558 +2771,537 @@ class _PillarConfirmCard extends StatefulWidget {
 }
 
 class _PillarConfirmCardState extends State<_PillarConfirmCard> {
-  bool _showDetails = false;
+  static const double _daeunItemWidth = 96;
+  static const double _daeunGap = 8;
 
-  static const Map<String, Color> _elementColors = {
-    '목': Color(0xFF5A8F69),
-    '화': Color(0xFFC96B59),
-    '토': Color(0xFFC9A646),
-    '금': Color(0xFF7B8499),
-    '수': Color(0xFF3E6C93),
-  };
+  bool _showDetails = false;
+  late final ScrollController _daeunCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    // 대운 가로 목록은 지금 지나가는 대운이 보이도록 시작 위치를 맞춘다.
+    final timeline =
+        SajuExplainer.explain(widget.saju, userName: widget.personName)
+            .daeunTimeline;
+    final current = timeline.indexWhere((t) => t.isCurrent);
+    _daeunCtrl = ScrollController(
+      initialScrollOffset:
+          current > 0 ? (current - 1) * (_daeunItemWidth + _daeunGap) : 0,
+    );
+  }
+
+  @override
+  void dispose() {
+    _daeunCtrl.dispose();
+    super.dispose();
+  }
+
+  static Color _elementColor(String? element) =>
+      AppColors.elementColors[element] ?? AppColors.primary;
+
+  /// 엔진 경고 문구('[K05/K08 절기 경계] …')를 화면용 제목·본문으로 나눈다.
+  /// 원문은 AI 프롬프트에도 쓰이므로 엔진은 그대로 두고 표시할 때만 다듬는다.
+  static ({String title, String body, bool caution}) _plainNotice(String raw) {
+    final m = RegExp(r'^\[([^\]]*)\]\s*').firstMatch(raw);
+    var title = '';
+    var body = raw;
+    if (m != null) {
+      title = m
+          .group(1)!
+          .replaceAll(RegExp(r'K\d{2}(-R\d)?(/K\d{2})*'), '')
+          .trim();
+      body = raw.substring(m.end);
+    }
+    body = body
+        .replaceAll(RegExp(r'\s*\(K\d{2}[^)]*\)'), '')
+        .replaceAll('STEP 1에서', '입력 단계에서')
+        .replaceAll('STEP 2에서', '이 화면의 [수정]에서')
+        .trim();
+    final caution = title.contains('경계') || title.contains('주의');
+    return (title: title, body: body, caution: caution);
+  }
 
   @override
   Widget build(BuildContext context) {
     final saju = widget.saju;
     final easy = SajuExplainer.explain(saju, userName: widget.personName);
 
-    final items = [
-      ('년주', saju.yearPillar, saju.yearPillarHanja),
-      ('월주', saju.monthPillar, saju.monthPillarHanja),
-      ('일주', saju.dayPillar, saju.dayPillarHanja),
+    final pillars = [
+      ('년주', saju.yearPillar, saju.yearPillarHanja, false),
+      ('월주', saju.monthPillar, saju.monthPillarHanja, false),
+      (widget.isSelf ? '일주 · 나' : '일주 · 상대', saju.dayPillar,
+          saju.dayPillarHanja, true),
       (
         '시주',
-        saju.hourUnknown ? '—' : (saju.hourPillar ?? '—'),
-        saju.hourUnknown ? '' : (saju.hourPillarHanja ?? '')
+        saju.hourUnknown ? null : saju.hourPillar,
+        saju.hourUnknown ? null : saju.hourPillarHanja,
+        false
       ),
     ];
 
-    final infoLines = <String>[
-      if (saju.hourUnknown) '출생시간을 몰라 시주는 계산에서 제외했습니다 (3주 6글자 기준 분석).',
-      ...saju.boundaryWarnings,
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SoftCard(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. 헤더 + 수정
+          Row(
             children: [
-              // 1. 헤더 + 수정 버튼
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      style: AppTheme.serif(
-                        size: 16,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text(widget.title,
+                      style: AppTheme.serif(size: 16.5, height: 1.3)),
+                ),
+              ),
+              if (widget.isManualOverride && widget.onResetAuto != null) ...[
+                TextButton(
+                  onPressed: widget.onResetAuto,
+                  style: TextButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: const Size(44, 36),
+                  ),
+                  child: Text('자동 복원',
+                      style: AppTheme.sans(
+                          size: 12.5,
+                          weight: FontWeight.w600,
+                          color: AppColors.mutedForeground,
+                          height: 1)),
+                ),
+                const SizedBox(width: 4),
+              ],
+              TextButton.icon(
+                onPressed: widget.onEdit,
+                style: TextButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  minimumSize: const Size(44, 36),
+                  backgroundColor: AppColors.muted,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.edit_outlined,
+                    size: 14, color: AppColors.primary),
+                label: Text('수정',
+                    style: AppTheme.sans(
+                        size: 12.5,
                         weight: FontWeight.w700,
                         color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (widget.isManualOverride && widget.onResetAuto != null)
-                        TextButton(
-                          onPressed: widget.onResetAuto,
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 10,
-                            ),
-                            minimumSize: const Size(44, 44),
-                          ),
-                          child: Text(
-                            '자동 복원',
-                            style: AppTheme.sans(
-                              size: 13,
-                              weight: FontWeight.w600,
-                              color: AppColors.mutedForeground,
-                              height: 1,
-                            ),
-                          ),
-                        ),
-                      TextButton.icon(
-                        onPressed: widget.onEdit,
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 10,
-                          ),
-                          minimumSize: const Size(44, 44),
-                        ),
-                        icon: const Icon(
-                          Icons.edit_outlined,
-                          size: 16,
-                          color: AppColors.goldInk,
-                        ),
-                        label: Text(
-                          '수정',
-                          style: AppTheme.sans(
-                            size: 13.5,
-                            weight: FontWeight.w700,
-                            color: AppColors.goldInk,
-                            height: 1,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                        height: 1)),
               ),
-              const SizedBox(height: 16),
-
-              // 2. 4주(년·월·일·시주) 팩트 카드
-              Row(
-                children: items.asMap().entries.map((entry) {
-                  final idx = entry.key;
-                  final e = entry.value;
-                  final isDay = idx == 2;
-                  return Expanded(
-                    child: StaggeredReveal(
-                      index: idx,
-                      staggerMs: 70,
-                      durationMs: 320,
-                      offsetY: 12,
-                      child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 14,
-                        horizontal: 4,
-                      ),
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isDay ? AppColors.primary : AppColors.muted,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            e.$1,
-                            style: AppTheme.sans(
-                              size: 11,
-                              color: isDay
-                                  ? Colors.white70
-                                  : AppColors.mutedForeground,
-                              height: 1.1,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            e.$2,
-                            style: AppTheme.serif(
-                              size: 19,
-                              weight: FontWeight.w700,
-                              color: isDay
-                                  ? AppColors.goldLight
-                                  : AppColors.primary,
-                              height: 1.2,
-                            ),
-                          ),
-                          if (e.$3.isNotEmpty) ...[
-                            const SizedBox(height: 3),
-                            Text(
-                              e.$3,
-                              style: AppTheme.sans(
-                                size: 11,
-                                color: isDay
-                                    ? AppColors.goldLight
-                                        .withValues(alpha: 0.75)
-                                    : AppColors.mutedForeground,
-                                height: 1.1,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 18),
-
-              // 3. 쉽게 풀어 읽는 나의 명식 (대화체 해설)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: AppColors.gold.withValues(alpha: 0.28),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 3-1) 나를 상징하는 기운 (일간)
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.auto_awesome,
-                          size: 15,
-                          color: AppColors.gold,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '나를 상징하는 기운',
-                          style: AppTheme.sans(
-                            size: 12,
-                            weight: FontWeight.w700,
-                            color: AppColors.mutedForeground,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              easy.dayMasterBadge,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.sans(
-                                size: 11.5,
-                                weight: FontWeight.w700,
-                                color: AppColors.goldLight,
-                                height: 1.1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      easy.dayMasterStory,
-                      style: AppTheme.sans(
-                        size: 13.2,
-                        color: AppColors.primary,
-                        height: 1.55,
-                      ),
-                    ),
-
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Divider(height: 1, color: AppColors.muted),
-                    ),
-
-                    // 3-2) 오행 밸런스 (4주 8글자 / 시주 미상 시 3주 6글자)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '내 사주의 5가지 기운',
-                          style: AppTheme.sans(
-                            size: 12,
-                            weight: FontWeight.w700,
-                            color: AppColors.mutedForeground,
-                          ),
-                        ),
-                        Text(
-                          easy.elementScopeLabel,
-                          style: AppTheme.sans(
-                            size: 11,
-                            color: AppColors.mutedForeground,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: easy.elementCounts.entries.map((entry) {
-                        final key = entry.key;
-                        final count = entry.value;
-                        final ratio = easy.totalChars > 0
-                            ? (count / easy.totalChars)
-                            : 0.0;
-                        final barColor =
-                            _elementColors[key] ?? AppColors.primary;
-                        return Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            child: Column(
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      key,
-                                      style: AppTheme.sans(
-                                        size: 11.5,
-                                        weight: FontWeight.w700,
-                                        color: count == 0
-                                            ? AppColors.mutedForeground
-                                            : barColor,
-                                      ),
-                                    ),
-                                    Text(
-                                      '$count',
-                                      style: AppTheme.sans(
-                                        size: 11.5,
-                                        weight: FontWeight.w700,
-                                        color: count == 0
-                                            ? AppColors.mutedForeground
-                                            : AppColors.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 5),
-                                Container(
-                                  height: 6,
-                                  width: double.infinity,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.muted,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: TweenAnimationBuilder<double>(
-                                    tween: Tween<double>(begin: 0, end: ratio),
-                                    duration:
-                                        const Duration(milliseconds: 450),
-                                    curve: Curves.easeOutCubic,
-                                    builder: (ctx, val, child) =>
-                                        FractionallySizedBox(
-                                      alignment: Alignment.centerLeft,
-                                      widthFactor: val.clamp(0.0, 1.0),
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: barColor,
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      easy.elementStory,
-                      style: AppTheme.sans(
-                        size: 12.8,
-                        color: AppColors.primary,
-                        height: 1.55,
-                      ),
-                    ),
-
-                    // 3-3) 현재 10년 대운 쉬운 풀이
-                    if (easy.currentDaeunBadge != null &&
-                        easy.currentDaeunStory != null) ...[
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Divider(height: 1, color: AppColors.muted),
-                      ),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.timeline_rounded,
-                            size: 15,
-                            color: AppColors.gold,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              '지금 지나가는 10년 흐름 · ${easy.currentDaeunBadge}',
-                              style: AppTheme.sans(
-                                size: 12,
-                                weight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        easy.currentDaeunStory!,
-                        style: AppTheme.sans(
-                          size: 12.8,
-                          color: AppColors.primary,
-                          height: 1.55,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-
-              // 4. 접힘식 전체 대운 흐름 · 만세력 상세 보기
-              if (saju.daeunSummary.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => setState(() => _showDetails = !_showDetails),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          easy.daeunDirectionLabel.isEmpty
-                              ? '전체 대운 흐름 · 만세력 상세 보기'
-                              : '전체 대운 흐름 보기 (${easy.daeunDirectionLabel})',
-                          style: AppTheme.sans(
-                            size: 12,
-                            weight: FontWeight.w600,
-                            color: AppColors.mutedForeground,
-                          ),
-                        ),
-                        AnimatedRotation(
-                          turns: _showDetails ? 0.5 : 0.0,
-                          duration: const Duration(milliseconds: 220),
-                          child: const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 18,
-                            color: AppColors.mutedForeground,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                AnimatedCrossFade(
-                  firstChild: const SizedBox.shrink(),
-                  secondChild: Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (easy.daeunTimeline.isNotEmpty)
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: easy.daeunTimeline.map((item) {
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: item.isCurrent
-                                      ? AppColors.primary
-                                      : AppColors.muted,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      '${item.pillar}(${item.hanja})',
-                                      style: AppTheme.sans(
-                                        size: 12,
-                                        weight: FontWeight.w700,
-                                        color: item.isCurrent
-                                            ? AppColors.goldLight
-                                            : AppColors.primary,
-                                        height: 1.1,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      item.isCurrent
-                                          ? '${item.ageRange} · 현재'
-                                          : item.ageRange,
-                                      style: AppTheme.sans(
-                                        size: 10.5,
-                                        color: item.isCurrent
-                                            ? Colors.white70
-                                            : AppColors.mutedForeground,
-                                        height: 1.1,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '• 원문 대운표: ${saju.daeunSummary}',
-                          style: AppTheme.sans(
-                            size: 11.2,
-                            color: AppColors.mutedForeground,
-                            height: 1.45,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  crossFadeState: _showDetails
-                      ? CrossFadeState.showSecond
-                      : CrossFadeState.showFirst,
-                  duration: const Duration(milliseconds: 240),
-                ),
-              ],
             ],
           ),
-        ),
-        if (infoLines.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.noticeBg,
-              borderRadius: BorderRadius.circular(14),
-            ),
+          const SizedBox(height: 14),
+
+          // 2. 사주 여덟 글자
+          IntrinsicHeight(
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final p in pillars)
+                  Expanded(
+                    child: _pillarColumn(
+                      label: p.$1,
+                      pillar: p.$2,
+                      hanja: p.$3,
+                      isDay: p.$4,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          // 3. 시간 미상 · 경계 안내
+          if (saju.hourUnknown || saju.boundaryWarnings.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            if (saju.hourUnknown)
+              _noticeBadge(
+                icon: Icons.schedule_outlined,
+                title: '출생시간 미상',
+                body: '시주는 빼고 3주 6글자 기준으로 분석해요.',
+                caution: false,
+              ),
+            for (final w in saju.boundaryWarnings)
+              Builder(builder: (_) {
+                final n = _plainNotice(w);
+                return _noticeBadge(
+                  icon: n.caution
+                      ? Icons.error_outline_rounded
+                      : Icons.info_outline_rounded,
+                  title: n.title,
+                  body: n.body,
+                  caution: n.caution,
+                );
+              }),
+          ],
+
+          // 4. 나를 상징하는 기운
+          _sectionDivider(),
+          _sectionLabel(Icons.auto_awesome,
+              widget.isSelf ? '나를 상징하는 기운' : '상대를 상징하는 기운'),
+          const SizedBox(height: 8),
+          Text(easy.dayMasterBadge,
+              style: AppTheme.serif(size: 17.5, height: 1.4)),
+          const SizedBox(height: 6),
+          BodyText(easy.dayMasterStory, size: 13.5, color: AppColors.ink70),
+
+          // 5. 다섯 기운 분포
+          _sectionDivider(),
+          Row(
+            children: [
+              Expanded(
+                  child: _sectionLabel(Icons.donut_large_rounded,
+                      widget.isSelf ? '내 사주의 다섯 기운' : '상대 사주의 다섯 기운')),
+              Text(easy.elementScopeLabel,
+                  style: AppTheme.sans(
+                      size: 11.5, color: AppColors.mutedForeground)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _elementBar(easy.elementCounts),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final e in easy.elementCounts.entries)
+                Expanded(child: _elementLegend(e.key, e.value)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          BodyText(easy.elementStory, size: 13, color: AppColors.ink70),
+
+          // 6. 10년 대운 흐름
+          if (easy.currentDaeunBadge != null || easy.daeunTimeline.isNotEmpty) ...[
+            _sectionDivider(),
+            _sectionLabel(Icons.timeline_rounded, '지금 지나가는 10년 흐름'),
+            if (easy.currentDaeunBadge != null) ...[
+              const SizedBox(height: 8),
+              Text(easy.currentDaeunBadge!,
+                  style: AppTheme.sans(
+                      size: 14,
+                      weight: FontWeight.w700,
+                      color: AppColors.primary,
+                      height: 1.4)),
+            ],
+            if (easy.currentDaeunStory != null) ...[
+              const SizedBox(height: 6),
+              BodyText(easy.currentDaeunStory!,
+                  size: 13, color: AppColors.ink70),
+            ],
+            if (easy.daeunTimeline.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              SizedBox(
+                height: 58,
+                child: ListView.separated(
+                  controller: _daeunCtrl,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: easy.daeunTimeline.length,
+                  separatorBuilder: (_, __) =>
+                      const SizedBox(width: _daeunGap),
+                  itemBuilder: (_, i) =>
+                      _daeunChip(easy.daeunTimeline[i]),
+                ),
+              ),
+            ],
+            if (saju.daeunSummary.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setState(() => _showDetails = !_showDetails),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          easy.daeunDirectionLabel.isEmpty
+                              ? '원문 대운표 보기'
+                              : '원문 대운표 보기 (${easy.daeunDirectionLabel})',
+                          style: AppTheme.sans(
+                              size: 12,
+                              weight: FontWeight.w600,
+                              color: AppColors.mutedForeground),
+                        ),
+                      ),
+                      AnimatedRotation(
+                        turns: _showDetails ? 0.5 : 0.0,
+                        duration: const Duration(milliseconds: 220),
+                        child: const Icon(Icons.keyboard_arrow_down_rounded,
+                            size: 18, color: AppColors.mutedForeground),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              AnimatedCrossFade(
+                firstChild: const SizedBox(width: double.infinity),
+                secondChild: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(saju.daeunSummary,
+                      style: AppTheme.sans(
+                          size: 11.5,
+                          color: AppColors.mutedForeground,
+                          height: 1.5)),
+                ),
+                crossFadeState: _showDetails
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                duration: const Duration(milliseconds: 240),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _pillarColumn({
+    required String label,
+    required String? pillar,
+    required String? hanja,
+    required bool isDay,
+  }) {
+    final known = pillar != null && pillar.length >= 2;
+    final glyphs = (hanja != null && hanja.length >= 2)
+        ? [hanja[0], hanja[1]]
+        : (known ? [pillar[0], pillar[1]] : const <String>[]);
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.fromLTRB(2, 12, 2, 12),
+      decoration: BoxDecoration(
+        color: isDay ? AppColors.primary : AppColors.background,
+        borderRadius: BorderRadius.circular(16),
+        border: isDay ? null : Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        children: [
+          Text(label,
+              maxLines: 1,
+              style: AppTheme.sans(
+                  size: 11,
+                  weight: FontWeight.w600,
+                  color: isDay
+                      ? Colors.white.withValues(alpha: 0.78)
+                      : AppColors.mutedForeground,
+                  height: 1.1)),
+          const SizedBox(height: 10),
+          if (!known)
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('—',
+                      style: AppTheme.serif(
+                          size: 24, color: AppColors.mutedForeground)),
+                  const SizedBox(height: 4),
+                  Text('시간 미상',
+                      style: AppTheme.sans(
+                          size: 10.5, color: AppColors.mutedForeground)),
+                ],
+              ),
+            )
+          else ...[
+            _glyph(glyphs[0], stemElements[pillar[0]], isDay),
+            const SizedBox(height: 8),
+            _glyph(glyphs[1], branchElements[pillar[1]], isDay),
+            const SizedBox(height: 10),
+            Text(pillar,
+                style: AppTheme.sans(
+                    size: 12,
+                    weight: FontWeight.w700,
+                    color: isDay ? Colors.white : AppColors.primary,
+                    height: 1.1)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _glyph(String ch, String? element, bool onInk) {
+    final base = _elementColor(element);
+    final color = onInk ? Color.lerp(base, Colors.white, 0.55)! : base;
+    return Column(
+      children: [
+        Text(ch,
+            style: AppTheme.serif(
+                size: 30, weight: FontWeight.w700, color: color, height: 1.05)),
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: onInk ? 0.2 : 0.12),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(element ?? '',
+              style: AppTheme.sans(
+                  size: 10,
+                  weight: FontWeight.w700,
+                  color: color,
+                  height: 1.2)),
+        ),
+      ],
+    );
+  }
+
+  Widget _noticeBadge({
+    required IconData icon,
+    required String title,
+    required String body,
+    required bool caution,
+  }) {
+    final tone = caution ? AppColors.seal : AppColors.mutedForeground;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+      decoration: BoxDecoration(
+        color: caution
+            ? AppColors.seal.withValues(alpha: 0.07)
+            : AppColors.noticeBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: caution
+              ? AppColors.seal.withValues(alpha: 0.25)
+              : Colors.transparent,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 16, color: tone),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 2),
-                  child: Icon(
-                    Icons.info_outline,
-                    size: 17,
-                    color: AppColors.mutedForeground,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: infoLines
-                        .map(
-                          (w) => Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              w,
-                              style: AppTheme.sans(
-                                size: 12,
-                                color: AppColors.mutedForeground,
-                                height: 1.45,
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
+                if (title.isNotEmpty)
+                  Text(title,
+                      style: AppTheme.sans(
+                          size: 12.5,
+                          weight: FontWeight.w700,
+                          color: caution ? AppColors.seal : AppColors.primary,
+                          height: 1.35)),
+                if (body.isNotEmpty)
+                  Text(body,
+                      style: AppTheme.sans(
+                          size: 12,
+                          color: AppColors.ink70,
+                          height: 1.5)),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _sectionDivider() => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 18),
+        child: Divider(height: 1, color: AppColors.line),
+      );
+
+  Widget _sectionLabel(IconData icon, String text) => Row(
+        children: [
+          Icon(icon, size: 15, color: AppColors.gold),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(text,
+                style: AppTheme.sans(
+                    size: 12.5,
+                    weight: FontWeight.w700,
+                    color: AppColors.gold,
+                    height: 1.2)),
+          ),
+        ],
+      );
+
+  Widget _elementBar(Map<String, int> counts) {
+    final present = counts.entries.where((e) => e.value > 0).toList();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: SizedBox(
+        height: 10,
+        child: present.isEmpty
+            ? const ColoredBox(color: AppColors.muted)
+            : Row(
+                children: [
+                  for (int i = 0; i < present.length; i++)
+                    Expanded(
+                      flex: present[i].value,
+                      child: Container(
+                        margin: EdgeInsets.only(
+                            right: i == present.length - 1 ? 0 : 2),
+                        color: _elementColor(present[i].key),
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _elementLegend(String element, int count) {
+    final color = _elementColor(element);
+    final empty = count == 0;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: empty ? Colors.transparent : color,
+            shape: BoxShape.circle,
+            border: Border.all(color: empty ? AppColors.line : color),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text('$element $count',
+            style: AppTheme.sans(
+                size: 12,
+                weight: FontWeight.w700,
+                color: empty ? AppColors.mutedForeground : AppColors.primary,
+                height: 1)),
       ],
+    );
+  }
+
+  Widget _daeunChip(DaeunTimelineItem item) {
+    final current = item.isCurrent;
+    return Container(
+      width: _daeunItemWidth,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        color: current ? AppColors.primary : AppColors.background,
+        borderRadius: BorderRadius.circular(12),
+        border: current ? null : Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text('${item.pillar}(${item.hanja})',
+              maxLines: 1,
+              style: AppTheme.sans(
+                  size: 12.5,
+                  weight: FontWeight.w700,
+                  color: current ? AppColors.goldLight : AppColors.primary,
+                  height: 1.1)),
+          const SizedBox(height: 4),
+          Text(current ? '${item.ageRange} · 지금' : item.ageRange,
+              maxLines: 1,
+              style: AppTheme.sans(
+                  size: 10.5,
+                  color: current
+                      ? Colors.white.withValues(alpha: 0.75)
+                      : AppColors.mutedForeground,
+                  height: 1.1)),
+        ],
+      ),
     );
   }
 }
@@ -2973,7 +3309,21 @@ class _PillarConfirmCardState extends State<_PillarConfirmCard> {
 class _BirthCalendar extends StatefulWidget {
   final DateTime initial;
   final String calendar;
-  const _BirthCalendar({required this.initial, required this.calendar});
+
+  /// true면 바텀시트가 아니라 화면 안에 펼쳐지는 달력이며, 날짜가 바뀔 때마다 [onSelected]로 알린다.
+  final bool inline;
+
+  /// 화면 내장 달력에 이미 고른 날짜가 있는지 (없으면 아무 날짜도 선택 표시하지 않는다).
+  final bool hasValue;
+  final ValueChanged<({DateTime date, bool asSolar})>? onSelected;
+  const _BirthCalendar({
+    super.key,
+    required this.initial,
+    required this.calendar,
+    this.inline = false,
+    this.hasValue = true,
+    this.onSelected,
+  });
 
   @override
   State<_BirthCalendar> createState() => _BirthCalendarState();
@@ -2983,6 +3333,7 @@ class _BirthCalendarState extends State<_BirthCalendar> {
   late int year = widget.initial.year.clamp(1920, lastYear);
   late int month = widget.initial.month;
   late int preferredDay = widget.initial.day;
+  late bool picked = !widget.inline || widget.hasValue;
   final now = SajuCalculator.nowKst();
   int get lastYear => now.year;
   bool future(int y, int m, int d) {
@@ -3019,6 +3370,40 @@ class _BirthCalendarState extends State<_BirthCalendar> {
       year = next.year;
       month = next.month;
     });
+    _emit();
+  }
+
+  /// 지금 보이는 연·월에서 고를 수 있는 날 (달 길이·미래 날짜 기준으로 당긴다)
+  int _validDay() {
+    final maxDay = _InputScreenState._maxValidDay(year, month, widget.calendar);
+    int day = preferredDay.clamp(1, maxDay);
+    while (day > 1 && future(year, month, day)) {
+      day--;
+    }
+    return day;
+  }
+
+  /// 현재 연·월·일을 바텀시트의 '선택 완료'와 같은 규칙으로 확정값으로 바꾼다.
+  ({DateTime date, bool asSolar})? _selection() {
+    final leap = widget.calendar == 'lunar_leap';
+    final lunar = leap || widget.calendar == 'lunar';
+    final day = _validDay();
+    if (future(year, month, day)) return null;
+    final solar = lunar
+        ? LunarConverter.toSolar(year, month, day, isLeapMonth: leap)?.solarDate
+        : null;
+    if (lunar && solar == null) return null;
+    final asSolar = lunar && day > DateTime(year, month + 1, 0).day;
+    return (
+      date: asSolar ? solar! : DateTime(year, month, day),
+      asSolar: asSolar,
+    );
+  }
+
+  void _emit() {
+    if (!widget.inline || !picked) return;
+    final selected = _selection();
+    if (selected != null) widget.onSelected?.call(selected);
   }
 
   Widget menu(
@@ -3060,12 +3445,12 @@ class _BirthCalendarState extends State<_BirthCalendar> {
               ),
           ],
           onChanged: (v) {
-            if (v != null) {
-              setState(() {
-                update(v);
-                month = month.clamp(1, lastMonth(year));
-              });
-            }
+            if (v == null) return;
+            setState(() {
+              update(v);
+              month = month.clamp(1, lastMonth(year));
+            });
+            _emit();
           },
         ),
       ),
@@ -3082,10 +3467,7 @@ class _BirthCalendarState extends State<_BirthCalendar> {
         ? '음력(평달)'
         : '양력';
     final maxDay = _InputScreenState._maxValidDay(year, month, widget.calendar);
-    int day = preferredDay.clamp(1, maxDay);
-    while (day > 1 && future(year, month, day)) {
-      day--;
-    }
+    final day = _validDay();
     final first = lunar
         ? LunarConverter.toSolar(year, month, 1, isLeapMonth: leap)?.solarDate
         : DateTime(year, month);
@@ -3107,7 +3489,7 @@ class _BirthCalendarState extends State<_BirthCalendar> {
       final number = i - offset + 1;
       if (number < 1 || number > maxDay) return const SizedBox.shrink();
       final disabled = future(year, month, number);
-      final selected = !disabled && number == day;
+      final selected = picked && !disabled && number == day;
       return Semantics(
         button: true,
         enabled: !disabled,
@@ -3116,7 +3498,15 @@ class _BirthCalendarState extends State<_BirthCalendar> {
         child: InkResponse(
           key: ValueKey('birth-day-$number'),
           radius: 22,
-          onTap: disabled ? null : () => setState(() => preferredDay = number),
+          onTap: disabled
+              ? null
+              : () {
+                  setState(() {
+                    preferredDay = number;
+                    picked = true;
+                  });
+                  _emit();
+                },
           child: Center(
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 140),
@@ -3157,13 +3547,10 @@ class _BirthCalendarState extends State<_BirthCalendar> {
       );
     }
 
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-        child: Column(
+    final content = Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!widget.inline) ...[
             Container(
               width: 34,
               height: 4,
@@ -3218,10 +3605,12 @@ class _BirthCalendarState extends State<_BirthCalendar> {
               ],
             ),
             const SizedBox(height: 8),
+            ],
             Row(
               children: [
                 IconButton(
                   tooltip: '이전 달',
+                  visualDensity: widget.inline ? VisualDensity.compact : null,
                   onPressed: year == 1920 && month == 1 ? null : () => move(-1),
                   icon: const Icon(Icons.chevron_left),
                 ),
@@ -3236,6 +3625,7 @@ class _BirthCalendarState extends State<_BirthCalendar> {
                 ),
                 IconButton(
                   tooltip: '다음 달',
+                  visualDensity: widget.inline ? VisualDensity.compact : null,
                   onPressed:
                       month >= lastMonth(year) &&
                           (year == lastYear || future(year + 1, 1, 1))
@@ -3282,6 +3672,7 @@ class _BirthCalendarState extends State<_BirthCalendar> {
                   style: AppTheme.sans(size: 13, weight: FontWeight.w600),
                 ),
               ),
+            if (!widget.inline) ...[
             const SizedBox(height: 6),
             GradientButton(
               label: asSolar ? '양력으로 변환해 선택' : '$year년 $month월 $day일 선택 완료',
@@ -3294,8 +3685,15 @@ class _BirthCalendarState extends State<_BirthCalendar> {
                       asSolar: asSolar,
                     )),
             ),
+            ],
           ],
-        ),
+        );
+    if (widget.inline) return content;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+        child: content,
       ),
     );
   }
